@@ -3,290 +3,514 @@ package ir.avan.math
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlin.random.Random
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class QuizResult(
+    val mode: QuizMode,
+    val correct: Int,
+    val total: Int,
+    val stars: Int,
+    val coinsEarned: Int,
+    val bonus: Int,
+    val bonusLabel: String,
+    val newBest: Boolean,
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
+        // همان فایل ذخیره‌ی نسخه‌های قبلی تا سکه‌ها و تمرین‌های قبلی از بین نروند.
         val prefs = getSharedPreferences("avan_progress", Context.MODE_PRIVATE)
-        setContent { AvanApp(prefs) }
+        setContent { GhahremanRiaziApp(prefs) }
     }
 }
 
-private val Ink = Color(0xFF24324A)
-private val Blue = Color(0xFF4778D0)
-private val Mint = Color(0xFFE7F6F1)
-private val Cream = Color(0xFFFFF8E9)
-private val Orange = Color(0xFFFFB45B)
-private val Purple = Color(0xFF8067C8)
-
-private enum class Topic(val title: String, val emoji: String, val color: Color) {
-    ADD("جمع", "➕", Blue), SUB("تفریق", "➖", Purple), MUL("ضرب", "✖️", Color(0xFF159B83))
-}
-private data class Question(val a: Int, val b: Int, val answer: Int, val symbol: String)
-
 @Composable
-fun AvanApp(prefs: android.content.SharedPreferences) {
-    var screen by remember { mutableStateOf("home") }
+fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
+    val context = LocalContext.current
+    val kv = remember(prefs) { SharedPrefsStore(prefs) }
+    val store = remember(prefs) { ProgressStore(kv) }
+    val feedback = rememberAnswerFeedback { store.soundEnabled }
+    val scope = rememberCoroutineScope()
+
+    var dataVersion by remember { mutableIntStateOf(0) }
+    var settingsVersion by remember { mutableIntStateOf(0) }
+    fun refresh() { dataVersion++ }
+
+    // ---------------- تنظیمات
+    val themeMode = remember(settingsVersion) { store.themeMode }
+    val themePalette = remember(settingsVersion) { store.themePalette }
+    val dark = resolveDark(themeMode)
+    val colors = remember(themePalette, dark) { avanColors(themePalette, dark) }
+    val soundOn = remember(settingsVersion) { store.soundEnabled }
+    val timedOn = remember(settingsVersion) { store.timedMode }
+
+    // ---------------- ناوبری
+    var screen by remember { mutableStateOf(if (store.hasProfiles) "profiles" else "welcome") }
     var topic by remember { mutableStateOf(Topic.ADD) }
     var level by remember { mutableIntStateOf(1) }
-    var coins by remember { mutableIntStateOf(prefs.getInt("coins", 0)) }
-    var completed by remember { mutableIntStateOf(prefs.getInt("completed", 0)) }
-    var questionIndex by remember { mutableIntStateOf(0) }
-    var correct by remember { mutableIntStateOf(0) }
+    var mode by remember { mutableStateOf(QuizMode.LEVEL) }
+    var questions by remember { mutableStateOf<List<Question>>(emptyList()) }
+    var index by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<Int?>(null) }
-    var questions by remember { mutableStateOf(makeQuestions(Topic.ADD, 1)) }
-    var storyIndex by remember { mutableIntStateOf(0) }
+    var retried by remember { mutableStateOf(false) }
+    var correctFirst by remember { mutableIntStateOf(0) }
+    var timedActive by remember { mutableStateOf(false) }
+    var elapsed by remember { mutableIntStateOf(0) }
+    var result by remember { mutableStateOf<QuizResult?>(null) }
+    var storyId by remember { mutableIntStateOf(0) }
+    var storyPage by remember { mutableIntStateOf(0) }
+    var storyPicked by remember { mutableStateOf<Int?>(null) }
+    var storyDone by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf("") }
+    var backupMessage by remember { mutableStateOf("") }
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Color(0xFFF5F7FC))) {
-        CompositionLocalProvider(LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-            Surface(Modifier.fillMaxSize(), color = Color(0xFFF5F7FC)) {
+    fun resetQuizState() {
+        index = 0
+        selected = null
+        retried = false
+        correctFirst = 0
+        elapsed = 0
+    }
+
+    fun startLevel(t: Topic, l: Int) {
+        topic = t
+        level = l
+        mode = QuizMode.LEVEL
+        screen = "lesson"
+    }
+
+    fun beginLevelQuiz() {
+        val review = store.reviewQuestions(topic, level)
+        questions = MathEngine.makeLevelQuestions(topic, level, review)
+        timedActive = timedOn && store.attempts(topic, level) > 0
+        resetQuizState()
+        screen = "quiz"
+    }
+
+    fun startRandom() {
+        mode = QuizMode.RANDOM
+        questions = MathEngine.makeMixed(store.unlockedMap(), ProgressRules.RANDOM_QUESTIONS)
+        timedActive = timedOn
+        resetQuizState()
+        screen = "quiz"
+    }
+
+    fun startExam() {
+        mode = QuizMode.EXAM
+        questions = MathEngine.makeMixed(store.unlockedMap(), ProgressRules.EXAM_QUESTIONS)
+        timedActive = false
+        resetQuizState()
+        screen = "quiz"
+    }
+
+    fun startWrongReview() {
+        val list = store.wrongQuestions().take(12)
+        if (list.isEmpty()) return
+        mode = QuizMode.WRONG
+        questions = list
+        timedActive = false
+        resetQuizState()
+        screen = "quiz"
+    }
+
+    fun onChoose(value: Int) {
+        if (selected != null) return
+        selected = value
+        val q = questions[index]
+        if (value == q.answer) feedback.onCorrect() else feedback.onWrong()
+    }
+
+    fun finishQuiz(totalCorrect: Int) {
+        val total = questions.size
+        val earned: Int
+        var stars = 0
+        var bonus = 0
+        var newBest = false
+        when (mode) {
+            QuizMode.LEVEL -> {
+                earned = ProgressRules.coinsFor(totalCorrect)
+                stars = store.recordExercise(topic, level, totalCorrect, total)
+            }
+            QuizMode.EXAM -> {
+                val outcome = store.recordExam(totalCorrect, total)
+                earned = outcome.coins
+                newBest = outcome.newBest
+            }
+            QuizMode.RANDOM, QuizMode.WRONG -> {
+                earned = store.recordPractice(totalCorrect)
+            }
+        }
+        if (timedActive && total > 0) {
+            bonus = ProgressRules.speedBonus(elapsed, total)
+            if (bonus > 0) store.addCoins(bonus)
+        }
+        feedback.onFinish()
+        result = QuizResult(
+            mode = mode,
+            correct = totalCorrect,
+            total = total,
+            stars = stars,
+            coinsEarned = earned,
+            bonus = bonus,
+            bonusLabel = ProgressRules.speedLabel(elapsed, total),
+            newBest = newBest,
+        )
+        refresh()
+        screen = "result"
+    }
+
+    fun onNext() {
+        val q = questions[index]
+        val firstTry = selected == q.answer && !retried
+        val totalCorrect = correctFirst + if (firstTry) 1 else 0
+        correctFirst = totalCorrect
+        when (mode) {
+            QuizMode.WRONG -> if (selected == q.answer) store.resolveWrong(q)
+            else -> if (selected == q.answer) store.resolveWrong(q) else store.recordWrong(q)
+        }
+        if (index == questions.lastIndex) {
+            finishQuiz(totalCorrect)
+        } else {
+            index++
+            selected = null
+            retried = false
+        }
+    }
+
+    // زمان‌سنج آرام حالت زمان‌دار
+    LaunchedEffect(screen, timedActive) {
+        if (screen == "quiz" && timedActive) {
+            while (true) {
+                delay(1000)
+                elapsed++
+            }
+        }
+    }
+
+    // پشتیبان‌گیری با انتخابگر فایل خود اندروید (بدون مجوز حافظه)
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            backupMessage = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(Backup.export(kv).toByteArray(Charsets.UTF_8))
+                } ?: error("no stream")
+            }.fold(
+                onSuccess = { "پشتیبان با موفقیت ذخیره شد ✅" },
+                onFailure = { "ذخیره‌ی پشتیبان انجام نشد. دوباره امتحان کن." },
+            )
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            }.getOrNull()
+            backupMessage = when {
+                text == null -> "خواندن فایل ممکن نشد. دوباره امتحان کن."
+                Backup.import(kv, text) -> {
+                    refresh(); settingsVersion++
+                    "پشتیبان بازگردانی شد ✅ پیشرفت‌ها برگشتند."
+                }
+                else -> "این فایل پشتیبان قهرمان ریاضی نبود یا سالم نبود."
+            }
+        }
+    }
+
+    MaterialTheme(colorScheme = colors.toColorScheme()) {
+        CompositionLocalProvider(
+            LocalLayoutDirection provides LayoutDirection.Rtl,
+            LocalAvanColors provides colors,
+        ) {
+            Surface(Modifier.fillMaxSize(), color = colors.background) {
+              // لایه‌ی عمق سه‌بعدی: کارت‌ها و دکمه‌ها با حرکت انگشت کمی تیلت می‌گیرند (بدون تغییر در منطق صفحه‌ها)
+              Tilt3D(Modifier.fillMaxSize()) {
+                val activeId = remember(dataVersion, screen) { store.activeId }
+                val profiles = remember(dataVersion, screen) {
+                    store.profileIds.map { Triple(it, store.nameOf(it), store.avatarOf(it)) }
+                }
+
                 when (screen) {
-                    "home" -> HomeScreen(coins, completed,
-                        onTopic = { topic = it; screen = "levels" },
-                        onStories = { screen = "stories" })
-                    "levels" -> LevelsScreen(topic, onBack = { screen = "home" }, onStart = {
-                        level = it; questions = makeQuestions(topic, it); questionIndex = 0
-                        correct = 0; selected = null; screen = "quiz"
+                    "welcome" -> WelcomeScreen(onContinue = { name, avatar ->
+                        store.createProfile(ProgressRules.encouragementName(name), avatar)
+                        refresh()
+                        screen = "home"
                     })
-                    "quiz" -> QuizScreen(topic, level, questions, questionIndex, correct, selected,
-                        onChoose = { selected = it },
-                        onNext = {
-                            val q = questions[questionIndex]
-                            val gotIt = selected == q.answer
-                            val newCorrect = correct + if (gotIt) 1 else 0
-                            if (questionIndex == questions.lastIndex) {
-                                val earned = newCorrect * 2
-                                coins += earned
-                                completed += 1
-                                prefs.edit().putInt("coins", coins).putInt("completed", completed).apply()
-                                correct = newCorrect
-                                screen = "result"
-                            } else {
-                                correct = newCorrect
-                                questionIndex++
-                                selected = null
-                            }
-                        }, onBack = { screen = "levels" })
-                    "result" -> ResultScreen(correct, coins, onAgain = {
-                        questions = makeQuestions(topic, level); questionIndex = 0
-                        correct = 0; selected = null; screen = "quiz"
-                    }, onHome = { screen = "home" })
-                    "stories" -> StoriesScreen(storyIndex, onBack = { screen = "home" },
-                        onStory = { storyIndex = it })
-                    else -> HomeScreen(coins, completed, onTopic = { topic = it; screen = "levels" },
-                        onStories = { screen = "stories" })
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun HomeScreen(coins: Int, completed: Int, onTopic: (Topic) -> Unit, onStories: () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
-            Text("سلام قهرمان! 🌟", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            Text("به دنیای ریاضی آوان خوش اومدی", color = Color.Gray, fontSize = 16.sp)
-        }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("سکه‌های من", "🪙 $coins", Modifier.weight(1f))
-                StatCard("تمرین‌ها", "🏅 $completed", Modifier.weight(1f))
-            }
-        }
-        item {
-            Text("امروز چی یاد بگیریم؟", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-        }
-        items(Topic.values().size) { i ->
-            val t = Topic.values()[i]
-            Card(Modifier.fillMaxWidth().clickable { onTopic(t) }, shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(2.dp)) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(t.emoji, fontSize = 34.sp)
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(t.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
-                        Text("تمرین و بازی مرحله‌ای", color = Color.Gray)
+                    "profiles" -> ProfilesScreen(
+                        profiles = profiles,
+                        activeId = activeId,
+                        onPick = { id ->
+                            store.activate(id)
+                            refresh()
+                            screen = "home"
+                        },
+                        onCreate = { n, a ->
+                            store.createProfile(ProgressRules.encouragementName(n), a)
+                            refresh()
+                            screen = "home"
+                        },
+                        onDelete = { id ->
+                            store.deleteProfile(id)
+                            refresh()
+                            if (!store.hasProfiles) screen = "welcome"
+                        },
+                        onBack = if (store.hasProfiles) ({ screen = "home" }) else null,
+                        starsOf = { id -> store.starsOf(id) },
+                        coinsOf = { id -> store.coinsOf(id) },
+                    )
+
+                    "home" -> {
+                        val name = remember(dataVersion) { store.childName }
+                        HomeScreen(
+                            childName = name,
+                            avatar = remember(dataVersion) { store.avatar },
+                            coins = remember(dataVersion) { store.coins },
+                            completed = remember(dataVersion) { store.completed },
+                            totalStars = remember(dataVersion) { store.totalStars() },
+                            wrongCount = remember(dataVersion) { store.wrongCount },
+                            examUnlocked = remember(dataVersion) { store.examUnlocked },
+                            examBest = remember(dataVersion) { store.examBest },
+                            onTopic = { t -> startLevel(t, 1); screen = "levels" },
+                            onRandom = { startRandom() },
+                            onExam = { startExam() },
+                            onWrongReview = { startWrongReview() },
+                            onStories = { screen = "stories" },
+                            onReport = { screen = "report" },
+                            onSettings = { screen = "settings" },
+                            onProfiles = { screen = "profiles" },
+                        )
                     }
-                    Text("شروع ←", color = t.color, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-        item {
-            Card(Modifier.fillMaxWidth().clickable { onStories() }, shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Cream)) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.AutoMirrored.Filled.MenuBook, null, tint = Orange, modifier = Modifier.size(34.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text("قصه‌های ریاضی", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-                        Text("ریاضی را با داستان یاد بگیر")
-                    }
-                }
-            }
-        }
-        item { Text("آوان؛ یادگیری با بازی و شادی 💚", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = Color.Gray) }
-    }
-}
 
-@Composable
-private fun StatCard(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Mint)) {
-        Column(Modifier.padding(14.dp)) {
-            Text(title, color = Color.Gray, fontSize = 13.sp)
-            Text(value, color = Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-        }
-    }
-}
+                    "levels" -> LevelsScreen(
+                        topic = topic,
+                        unlocked = remember(dataVersion, topic) { store.unlockedLevel(topic) },
+                        starsOf = { l -> store.stars(topic, l) },
+                        passedCount = remember(dataVersion, topic) { store.passedLevels(topic) },
+                        onBack = { screen = "home" },
+                        onStart = { l -> startLevel(topic, l) },
+                    )
 
-@Composable
-private fun LevelsScreen(topic: Topic, onBack: () -> Unit, onStart: (Int) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        BackHeader("${topic.emoji} تمرین ${topic.title}", onBack)
-        Text("یک مرحله انتخاب کن", fontSize = 18.sp, color = Ink)
-        (1..5).forEach { n ->
-            Card(Modifier.fillMaxWidth().clickable { onStart(n) }, shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("مرحله $n", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Text(if (n < 3) "آسان" else if (n < 5) "متوسط" else "چالشی", color = topic.color)
-                    Text("  ▶", color = topic.color)
-                }
-            }
-        }
-    }
-}
+                    "lesson" -> LessonScreen(
+                        topic = topic,
+                        level = level,
+                        onBack = { screen = "levels" },
+                        onStart = { beginLevelQuiz() },
+                    )
 
-@Composable
-private fun QuizScreen(topic: Topic, level: Int, questions: List<Question>, index: Int, correct: Int,
-                       selected: Int?, onChoose: (Int) -> Unit, onNext: () -> Unit, onBack: () -> Unit) {
-    val q = questions[index]
-    val options = remember(q) { (listOf(q.answer) + List(3) {
-        (q.answer + Random.nextInt(-8, 9)).coerceAtLeast(0)
-    }).distinct().let { (it + (0..30).filterNot { x -> x in it }.shuffled().take(4)).take(4).shuffled() } }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        BackHeader("مرحله $level از ${topic.title}", onBack)
-        LinearProgressIndicator(progress = { (index + 1) / questions.size.toFloat() }, modifier = Modifier.fillMaxWidth())
-        Text("سؤال ${index + 1} از ${questions.size}", color = Color.Gray)
-        Card(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center) {
-                Text("جواب درست را انتخاب کن", color = Color.Gray, fontSize = 17.sp)
-                Spacer(Modifier.height(28.dp))
-                Text("${q.a}  ${q.symbol}  ${q.b}  =  ؟", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                Spacer(Modifier.height(30.dp))
-                options.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        pair.forEach { value ->
-                            val isSelected = selected == value
-                            Button(onClick = { onChoose(value) }, modifier = Modifier.weight(1f).height(58.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (isSelected) topic.color else Color(0xFFEAF0FA),
-                                    contentColor = if (isSelected) Color.White else Ink),
-                                shape = RoundedCornerShape(15.dp)) {
-                                Text(value.toString(), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            }
+                    "quiz" -> {
+                        if (questions.isNotEmpty()) {
+                            val childName = remember(dataVersion) { store.childName }
+                            QuizScreen(
+                                mode = mode,
+                                topic = topic,
+                                level = level,
+                                questions = questions,
+                                index = index,
+                                selected = selected,
+                                correctSoFar = correctFirst,
+                                childName = childName,
+                                feedback = feedback,
+                                timed = timedActive,
+                                elapsedSec = elapsed,
+                                onChoose = { onChoose(it) },
+                                onRetry = {
+                                    selected = null
+                                    retried = true
+                                },
+                                onNext = { onNext() },
+                                onBack = {
+                                    screen = when (mode) {
+                                        QuizMode.LEVEL -> "levels"
+                                        QuizMode.WRONG -> "home"
+                                        else -> "home"
+                                    }
+                                },
+                            )
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+
+                    "result" -> {
+                        val r = result
+                        if (r != null) {
+                            ResultScreen(
+                                correct = r.correct,
+                                total = r.total,
+                                stars = r.stars,
+                                coins = remember(dataVersion) { store.coins },
+                                coinsEarned = r.coinsEarned,
+                                childName = remember(dataVersion) { store.childName },
+                                mode = r.mode,
+                                bonusCoins = r.bonus,
+                                bonusLabel = r.bonusLabel,
+                                newBest = r.newBest,
+                                onAgain = {
+                                    when (r.mode) {
+                                        QuizMode.LEVEL -> beginLevelQuiz()
+                                        QuizMode.RANDOM -> startRandom()
+                                        QuizMode.EXAM -> startExam()
+                                        QuizMode.WRONG -> {
+                                            val list = store.wrongQuestions().take(12)
+                                            if (list.isEmpty()) screen = "home" else {
+                                                questions = list; resetQuizState(); screen = "quiz"
+                                            }
+                                        }
+                                    }
+                                },
+                                onHome = { screen = "home" },
+                            )
+                        }
+                    }
+
+                    "stories" -> StoriesListScreen(
+                        done = remember(dataVersion) { store.storiesDone() },
+                        onBack = { screen = "home" },
+                        onOpen = { id ->
+                            storyId = id; storyPage = 0; storyPicked = null; storyDone = false; screen = "story"
+                        },
+                    )
+
+                    "story" -> StoryReaderScreen(
+                        story = STORIES[storyId],
+                        page = storyPage,
+                        picked = storyPicked,
+                        done = storyDone,
+                        onPage = { storyPage = it },
+                        onPick = { value ->
+                            if (storyPicked == null) {
+                                storyPicked = value
+                                val quiz = STORIES[storyId].quiz
+                                if (value == quiz.answer) {
+                                    feedback.onCorrect()
+                                    val first = store.markStoryDone(storyId)
+                                    storyDone = true
+                                    refresh()
+                                    if (first) { /* جایزه در markStoryDone داده شد */ }
+                                } else {
+                                    feedback.onWrong()
+                                }
+                            }
+                        },
+                        onRetry = { storyPicked = null },
+                        onBack = { screen = "stories" },
+                        onHome = { screen = "home" },
+                    )
+
+                    "report" -> {
+                        var editing by remember { mutableStateOf(false) }
+                        ReportScreen(
+                            childName = remember(dataVersion) { store.childName },
+                            avatar = remember(dataVersion) { store.avatar },
+                            coins = remember(dataVersion) { store.coins },
+                            completed = remember(dataVersion) { store.completed },
+                            totalStars = remember(dataVersion) { store.totalStars() },
+                            wrongCount = remember(dataVersion) { store.wrongCount },
+                            examBest = remember(dataVersion) { store.examBest },
+                            examAttempts = remember(dataVersion) { store.examAttempts },
+                            dataVersion = dataVersion,
+                            starsOf = { t, l -> store.stars(t, l) },
+                            bestOf = { t, l -> store.bestCorrect(t, l) },
+                            attemptsOf = { t, l -> store.attempts(t, l) },
+                            onBack = { screen = "home" },
+                            onEditProfile = { editing = true },
+                        )
+                        if (editing) {
+                            EditProfileDialog(
+                                initialName = store.childName,
+                                initialAvatar = store.avatar,
+                                onDismiss = { editing = false },
+                                onSave = { n, a ->
+                                    store.renameProfile(n, a)
+                                    refresh()
+                                    editing = false
+                                },
+                            )
+                        }
+                    }
+
+                    "settings" -> SettingsScreen(
+                        mode = themeMode,
+                        palette = themePalette,
+                        soundOn = soundOn,
+                        timedOn = timedOn,
+                        versionName = BuildConfig.VERSION_NAME,
+                        updateStatus = updateStatus,
+                        onMode = { store.saveThemeMode(it); settingsVersion++ },
+                        onPalette = { store.saveThemePalette(it); settingsVersion++ },
+                        onSound = { store.saveSoundEnabled(it); settingsVersion++ },
+                        onTimed = { store.saveTimedMode(it); settingsVersion++ },
+                        onProfiles = { screen = "profiles" },
+                        onExport = {
+                            backupMessage = ""
+                            runCatching { exportLauncher.launch("ghahreman-riazi-backup.json") }
+                                .onFailure { backupMessage = "انتخابگر فایل باز نشد." }
+                        },
+                        onImport = {
+                            backupMessage = ""
+                            runCatching { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                                .onFailure { backupMessage = "انتخابگر فایل باز نشد." }
+                        },
+                        onCheckUpdate = {
+                            updateStatus = "در حال بررسی..."
+                            scope.launch {
+                                val current = BuildConfig.VERSION_NAME
+                                val latest = withContext(Dispatchers.IO) { UpdateChecker.fetchLatest() }
+                                updateStatus = UpdateChecker.messageFor(current, latest)
+                                if (latest != null && UpdateChecker.isNewer(latest.first, current)) {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(latest.second))
+                                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        onBack = { screen = "home" },
+                    )
+                }
+
+                // پیام‌های کوتاه پشتیبان‌گیری در پایین صفحه‌ی تنظیمات
+                if (screen == "settings" && backupMessage.isNotBlank()) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = androidx.compose.ui.Alignment.BottomCenter,
+                    ) {
+                        Surface(color = colors.ink, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                            androidx.compose.material3.Text(
+                                backupMessage, color = colors.surface,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            )
+                        }
                     }
                 }
-            }
-        }
-        Button(onClick = onNext, enabled = selected != null, modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(16.dp)) {
-            Text(if (index == questions.lastIndex) "پایان تمرین" else "سؤال بعدی", fontSize = 18.sp)
-        }
-        Text("پاسخ‌های درست تا اینجا: $correct", color = Color.Gray)
-    }
-}
-
-@Composable
-private fun ResultScreen(correct: Int, coins: Int, onAgain: () -> Unit, onHome: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Default.EmojiEvents, null, tint = Orange, modifier = Modifier.size(90.dp))
-        Text("آفرین قهرمان! 🎉", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Text("از ۵ سؤال، $correct پاسخ درست داشتی.", fontSize = 18.sp, color = Color.Gray)
-        Text("🪙 سکه‌های تو: $coins", fontSize = 20.sp, color = Blue, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = onAgain, modifier = Modifier.fillMaxWidth()) { Text("دوباره تمرین کن") }
-        OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("بازگشت به خانه") }
-    }
-}
-
-private val stories = listOf(
-    "مغازه‌ی میوه‌فروشی" to "آوان ۳ سبد دارد. در هر سبد ۴ سیب است. روی هم چند سیب داریم؟ با ضرب ۳ × ۴ می‌توانیم سریع بشماریم: ۱۲ سیب!",
-    "اردوی مدرسه" to "در اتوبوس ۱۸ دانش‌آموز بودند. ۵ نفر پیاده شدند. چند نفر باقی ماندند؟ ۱۸ منهای ۵ می‌شود ۱۳ نفر.",
-    "مدادهای رنگی" to "آوان ۷ مداد داشت و دوستش ۶ مداد به او داد. حالا چند مداد دارد؟ ۷ به‌علاوه ۶ می‌شود ۱۳.",
-    "باغ گل‌ها" to "در ۵ ردیف، در هر ردیف ۲ گل کاشته‌ایم. چند گل داریم؟ ۵ ضربدر ۲ برابر ۱۰ گل است.",
-    "شیرینی‌های جشن" to "۲۰ شیرینی را بین ۴ دوست به‌طور مساوی تقسیم می‌کنیم. به هر نفر ۵ شیرینی می‌رسد. تقسیم، راهی برای پخش برابر است!"
-)
-
-@Composable
-private fun StoriesScreen(index: Int, onBack: () -> Unit, onStory: (Int) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        BackHeader("قصه‌های ریاضی 📚", onBack)
-        stories.forEachIndexed { i, story ->
-            Card(Modifier.fillMaxWidth().clickable { onStory(i) }, shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = if (i == index) Cream else Color.White)) {
-                Text("${i + 1}. ${story.first}", Modifier.padding(16.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-            }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Mint), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp)) {
-                Text(stories[index].first, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Spacer(Modifier.height(8.dp))
-                Text(stories[index].second, fontSize = 17.sp, lineHeight = 28.sp, color = Ink)
-            }
-        }
-    }
-}
-
-@Composable
-private fun BackHeader(title: String, onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") }
-        Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ink)
-    }
-}
-
-private fun makeQuestions(topic: Topic, level: Int): List<Question> {
-    return List(5) {
-        when (topic) {
-            Topic.ADD -> {
-                val a = Random.nextInt(1, 20 * level + 10)
-                val b = Random.nextInt(1, 20 * level + 10)
-                Question(a, b, a + b, "+")
-            }
-            Topic.SUB -> {
-                val a = Random.nextInt(5, 30 * level + 10)
-                val b = Random.nextInt(0, a + 1)
-                Question(a, b, a - b, "−")
-            }
-            Topic.MUL -> {
-                val a = Random.nextInt(1, (level + 2).coerceAtMost(10) + 1)
-                val b = Random.nextInt(1, 11)
-                Question(a, b, a * b, "×")
+              }
             }
         }
     }

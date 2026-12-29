@@ -1,0 +1,284 @@
+package ir.avan.math
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * کارت گردگوشه‌ی برنامه با «عمق سه‌بعدی»: سایه‌ی نرم در همه‌ی تم‌ها، و تیلت خفیف همراه با حرکت انگشت.
+ * elevation عدد 1 (کم‌عمق) تا 3 (برجسته) است؛ پیش‌فرض 2.
+ */
+@Composable
+fun AvanCard(
+    modifier: Modifier = Modifier,
+    color: Color? = null,
+    elevation: Int = 2,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = LocalAvanColors.current
+    val shape = RoundedCornerShape(22.dp)
+    val elev = when (elevation.coerceIn(1, 3)) {
+        1 -> 3.dp
+        2 -> 6.dp
+        else -> 10.dp
+    }
+    Column(
+        modifier.depthLayer(elev, shape).background(color ?: c.surface, shape),
+        content = content,
+    )
+}
+
+/** نوار بالای صفحه‌ها با دکمه‌ی بازگشت. */
+@Composable
+fun BackHeader(title: String, onBack: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit = {}) {
+    val c = LocalAvanColors.current
+    Row(
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت", tint = c.ink)
+            }
+        } else {
+            Spacer(Modifier.size(8.dp))
+        }
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = c.ink,
+        )
+        trailing()
+    }
+}
+
+/** دکمه‌ی اصلی بزرگ؛ با سایه‌ی عمق و افکت فشردن (کمی پایین می‌رود). */
+@Composable
+fun PrimaryButton(text: String, modifier: Modifier = Modifier, color: Color? = null, enabled: Boolean = true, onClick: () -> Unit) {
+    val c = LocalAvanColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(18.dp)
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interaction,
+        modifier = modifier.height(54.dp).press3D(interaction, elevation = 6.dp, pressedElevation = 1.dp, shape = shape),
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(containerColor = color ?: c.primary, contentColor = c.onPrimary),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+    ) {
+        Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val c = LocalAvanColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(18.dp)
+    val scale = rememberPressScale(interaction)
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interaction,
+        modifier = modifier.height(54.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+        shape = shape,
+    ) {
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink)
+    }
+}
+
+/** ردیف ستاره‌ها: پر (طلایی) یا خالی. */
+@Composable
+fun StarsRow(stars: Int, size: Dp = 22.dp, max: Int = 3, modifier: Modifier = Modifier) {
+    val c = LocalAvanColors.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        for (i in 1..max) {
+            Icon(
+                Icons.Filled.Star,
+                contentDescription = null,
+                tint = if (i <= stars) c.gold else c.fadedStar,
+                modifier = Modifier.size(size).padding(1.dp),
+            )
+        }
+    }
+}
+
+/** انتخاب آواتار؛ برای پروفایل‌ها و ویرایش نام. */
+@Composable
+fun AvatarPicker(selected: String, onSelect: (String) -> Unit) {
+    val c = LocalAvanColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AVATARS.chunked(6).forEach { rowItems ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                rowItems.forEach { a ->
+                    val isSel = a == selected
+                    Box(
+                        Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(if (isSel) c.soft else c.surfaceAlt)
+                            .border(2.dp, if (isSel) c.primary else Color.Transparent, CircleShape)
+                            .clickable { onSelect(a) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(a, fontSize = 24.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** پنجره‌ی ساخت/ویرایش پروفایل کودک: نام و آواتار. */
+@Composable
+fun ProfileDialog(
+    title: String,
+    initialName: String,
+    initialAvatar: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String) -> Unit,
+) {
+    val c = LocalAvanColors.current
+    var name by remember { mutableStateOf(initialName) }
+    var avatar by remember { mutableStateOf(initialAvatar) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface,
+        title = { Text(title, color = c.ink, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { if (it.length <= 20) name = it },
+                    singleLine = true,
+                    label = { Text("نام کودک") },
+                    placeholder = { Text("مثلاً سارا") },
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                Text("شکلک دلخواه را انتخاب کن", color = c.muted, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                AvatarPicker(selected = avatar) { avatar = it }
+                Spacer(Modifier.height(4.dp))
+                Text("اگر نام را خالی بگذاری، «${ProgressRules.DEFAULT_NAME}» صدایش می‌زنم.", color = c.muted, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name.trim(), avatar) }) {
+                Text(confirmLabel, fontWeight = FontWeight.Bold, color = c.primary)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("بی‌خیال", color = c.muted) }
+        },
+    )
+}
+
+/** نوار پیشرفت ساده. */
+@Composable
+fun SimpleProgress(progress: Float, color: Color, modifier: Modifier = Modifier) {
+    val c = LocalAvanColors.current
+    Box(modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(6.dp)).background(c.surfaceAlt)) {
+        Box(
+            Modifier
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .height(10.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(color),
+        )
+    }
+}
+
+/** دکمه/ردیف ویژگی‌ها در خانه: شکلک + عنوان + زیرنویس. */
+@Composable
+fun FeatureRow(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val c = LocalAvanColors.current
+    val shape = RoundedCornerShape(20.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interaction)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .press3D(interaction, elevation = 6.dp, pressedElevation = 1.dp, shape = shape, parallax = 0.8f)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled) { onClick() }
+            .background(c.surface, shape)
+            .graphicsLayer { scaleX = scale; scaleY = scale },
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(46.dp).clip(CircleShape).background(accent.copy(alpha = if (enabled) 0.18f else 0.08f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(emoji, fontSize = 24.sp)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (enabled) c.ink else c.muted)
+                Text(subtitle, fontSize = 13.sp, color = c.muted, textAlign = TextAlign.Start)
+            }
+            Text(if (enabled) "‹" else "🔒", fontSize = 20.sp, color = c.muted)
+        }
+    }
+}

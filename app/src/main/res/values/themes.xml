@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- تم اصلی برنامه؛ رنگ پس‌زمینه‌ی روشن تا پیش از رسم Compose صفحه سفید نپرد. -->
+    <style name="Theme.GhahremanRiazi" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
+
+    <!-- صفحه‌ی آغازین (Splash) با صفحه‌ی خوش‌آمدگویی سیستم‌عامل. -->
+    <style name="Theme.GhahremanRiazi.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.GhahremanRiazi</item>
+    </style>
+</resources>

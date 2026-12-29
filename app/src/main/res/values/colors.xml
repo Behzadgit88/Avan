@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- پس‌زمینه‌ی صفحه‌ی آغازین و آیکن تطبیقی -->
+    <color name="splash_background">#FFF8E9</color>
+    <color name="ic_launcher_background">#4C7BD4</color>
+</resources>
