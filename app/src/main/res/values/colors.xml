@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- پس‌زمینه‌ی کرم صفحه‌ی آغازین -->
+    <color name="splash_background">#FFF6DC</color>
+    <!-- رنگ پشتیبان آیکن تطبیقی (اگر گرادیان برداری در دسترس نبود) -->
+    <color name="ic_launcher_background">#4A6BFF</color>
+</resources>
