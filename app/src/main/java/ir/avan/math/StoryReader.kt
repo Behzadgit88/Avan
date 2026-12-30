@@ -1,8 +1,6 @@
 package ir.avan.math
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,14 +41,18 @@ fun StoryReaderScreen(
     val c = LocalAvanColors.current
     val accent = c.topicColorOf(story.quiz.topic)
     val totalPages = story.pages.size
-    // تصویر برداری هر صفحه از همان عددهای قصه ساخته می‌شود تا با متن هم‌خوان باشد.
-    val pictureQuestion = remember(story.id, page) {
+    // تصویر سؤال پایانی از همان عددهای سؤال ساخته می‌شود تا با متنش هم‌خوان باشد.
+    val quizArt = remember(story.id) {
         val q = story.quiz
-        val a = when (page) {
-            0 -> q.a
-            else -> q.a
+        val art = story.pages.last().art
+        val perRow = when {
+            q.a > 30 -> 7
+            q.a > 20 -> 6
+            q.a > 12 -> 5
+            else -> 4
         }
-        Question(q.topic, 1, QuestionKind.WORD, a, q.b, template = 0, nameIdx = 0)
+        if (q.topic == Topic.SUB) StoryPage("", art, q.a, crossed = q.b, perRow = perRow)
+        else StoryPage("", art, q.answer, perRow = perRow)
     }
 
     Column(
@@ -60,30 +62,28 @@ fun StoryReaderScreen(
         BackHeader(story.title, onBack)
 
         if (page < totalPages) {
+            val p = story.pages[page]
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("صفحه ${page + 1} از $totalPages", color = c.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 SmallChip("📖 قصه‌ی تصویری", accent)
             }
             SimpleProgress((page + 1) / totalPages.toFloat(), accent)
 
-            AvanCard(Modifier.fillMaxWidth(), color = c.soft) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    WordPicture(pictureQuestion, accent, c.ink)
-                    Spacer(Modifier.height(4.dp))
+            AvanCard(Modifier.fillMaxWidth(), color = c.surface) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    StoryArt(p, accent)
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        when (story.quiz.topic) {
-                            Topic.ADD -> "${story.quiz.a} تا + ${story.quiz.b} تا"
-                            Topic.SUB -> "${story.quiz.a} تا که ${story.quiz.b} تایش کم می‌شود"
-                            Topic.MUL -> "${story.quiz.a} دسته‌ی ${story.quiz.b}تایی"
-                        },
-                        color = c.muted, fontSize = 12.sp,
+                        if (p.crossed > 0) "${p.total - p.crossed} تا از ${p.total} ${p.art.label} (${p.crossed} تا خط خورده)"
+                        else "${p.total} ${p.art.label}",
+                        color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                     )
                 }
             }
 
-            AvanCard(Modifier.fillMaxWidth()) {
+            AvanCard(Modifier.fillMaxWidth(), color = c.cream) {
                 Text(
-                    story.pages[page],
+                    p.text,
                     Modifier.padding(18.dp),
                     fontSize = 19.sp, lineHeight = 34.sp, color = c.ink,
                 )
@@ -103,12 +103,12 @@ fun StoryReaderScreen(
             val quiz = story.quiz
             val correct = picked == quiz.answer
             AvanCard(Modifier.fillMaxWidth(), color = c.soft) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("سؤال پایان قصه", color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(Modifier.height(4.dp))
                     Text(quiz.prompt, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
-                    WordPicture(pictureQuestion, accent, c.ink)
+                    StoryArt(quizArt, accent)
                 }
             }
             quiz.options.chunked(2).forEach { pair ->

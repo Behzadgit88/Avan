@@ -249,9 +249,9 @@ fun HomeScreen(
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard("سکه‌های من", "🪙 $coins", Modifier.weight(1f))
-                StatCard("تمرین‌ها", "🏅 $completed", Modifier.weight(1f))
-                StatCard("ستاره‌ها", "⭐ $totalStars", Modifier.weight(1f))
+                StatCard("سکه‌های من", "🪙 $coins", Modifier.weight(1f), tint = c.orange)
+                StatCard("تمرین‌ها", "🏅 $completed", Modifier.weight(1f), tint = c.primary)
+                StatCard("ستاره‌ها", "⭐ $totalStars", Modifier.weight(1f), tint = c.gold)
             }
         }
 
@@ -259,10 +259,13 @@ fun HomeScreen(
         items(3) { i ->
             val t = Topic.entries[i]
             val tc = c.topicColorOf(t)
-            AvanCard(Modifier.fillMaxWidth().clickable { onTopic(t) }) {
+            AvanCard(
+                Modifier.fillMaxWidth().clickable { onTopic(t) },
+                color = tc.copy(alpha = if (c.isDark) 0.22f else 0.11f),
+            ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(52.dp).clip(CircleShape).background(tc.copy(alpha = 0.16f)),
+                        Modifier.size(52.dp).clip(CircleShape).background(tc.copy(alpha = 0.24f)),
                         contentAlignment = Alignment.Center,
                     ) { Text(t.emoji, fontSize = 28.sp) }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -296,7 +299,7 @@ fun HomeScreen(
 
         item { Text("بیشتر یاد بگیر 📚", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = c.ink) }
         item {
-            FeatureRow("📖", "قصه‌های ریاضی", "5 قصه‌ی تصویری با سؤال پایانی", c.orange, onClick = onStories)
+            FeatureRow("📖", "قصه‌های ریاضی", "${STORIES.size} قصه‌ی تصویری با سؤال پایانی", c.orange, onClick = onStories)
         }
         item {
             FeatureRow("📊", "گزارش من", "ستاره‌ها و پیشرفت هر درس", c.primary, onClick = onReport)
@@ -312,9 +315,10 @@ fun HomeScreen(
 }
 
 @Composable
-fun StatCard(title: String, value: String, modifier: Modifier = Modifier) {
+fun StatCard(title: String, value: String, modifier: Modifier = Modifier, tint: Color? = null) {
     val c = LocalAvanColors.current
-    AvanCard(modifier, color = c.soft) {
+    val bg = tint?.copy(alpha = if (c.isDark) 0.24f else 0.15f) ?: c.soft
+    AvanCard(modifier, color = bg) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
             Text(title, color = c.muted, fontSize = 12.sp, maxLines = 1)
             Text(value, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
@@ -337,7 +341,7 @@ fun StoriesListScreen(done: Set<Int>, onBack: () -> Unit, onOpen: (Int) -> Unit)
             val isDone = s.id in done
             AvanCard(Modifier.fillMaxWidth().clickable { onOpen(s.id) }) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(storyEmoji(s.id), fontSize = 32.sp)
+                    Text(s.emoji, fontSize = 32.sp)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text("${s.id + 1}. ${s.title}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
                         Text("${s.pages.size} صفحه • سؤال پایان قصه", color = c.muted, fontSize = 13.sp)
@@ -349,14 +353,6 @@ fun StoriesListScreen(done: Set<Int>, onBack: () -> Unit, onOpen: (Int) -> Unit)
     }
 }
 
-private fun storyEmoji(id: Int): String = when (id) {
-    0 -> "🍎"
-    1 -> "🚌"
-    2 -> "✏️"
-    3 -> "🌷"
-    4 -> "🍪"
-    else -> "📖"
-}
 
 // ---------------------------------------------------------------- گزارش من
 
@@ -409,9 +405,9 @@ fun ReportScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatCard("سکه‌ها", "🪙 $coins", Modifier.weight(1f))
-                    StatCard("تمرین‌ها", "🏅 $completed", Modifier.weight(1f))
-                    StatCard("ستاره‌ها", "⭐ $totalStars/${ProgressRules.MAX_TOTAL_STARS}", Modifier.weight(1f))
+                    StatCard("سکه‌ها", "🪙 $coins", Modifier.weight(1f), tint = c.orange)
+                    StatCard("تمرین‌ها", "🏅 $completed", Modifier.weight(1f), tint = c.primary)
+                    StatCard("ستاره‌ها", "⭐ $totalStars/${ProgressRules.MAX_TOTAL_STARS}", Modifier.weight(1f), tint = c.gold)
                 }
                 Text("پیشرفت کلی", color = c.muted, fontSize = 13.sp)
                 SimpleProgress(percent / 100f, c.primary)

@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -100,19 +101,33 @@ fun BackHeader(title: String, onBack: (() -> Unit)? = null, trailing: @Composabl
     }
 }
 
-/** دکمه‌ی اصلی بزرگ؛ با سایه‌ی عمق و افکت فشردن (کمی پایین می‌رود). */
+/** دکمه‌ی اصلی بزرگ با گرادیان شاد، سایه‌ی عمق و افکت فشردن (کمی پایین می‌رود). */
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, color: Color? = null, enabled: Boolean = true, onClick: () -> Unit) {
     val c = LocalAvanColors.current
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
+    val base = color ?: c.primary
+    val brush = if (enabled) {
+        Brush.horizontalGradient(listOf(base.lighten(0.18f), base))
+    } else {
+        Brush.horizontalGradient(listOf(base.copy(alpha = 0.45f), base.copy(alpha = 0.45f)))
+    }
     Button(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interaction,
-        modifier = modifier.height(54.dp).press3D(interaction, elevation = 6.dp, pressedElevation = 1.dp, shape = shape),
+        modifier = modifier
+            .height(54.dp)
+            .press3D(interaction, elevation = 6.dp, pressedElevation = 1.dp, shape = shape)
+            .background(brush, shape),
         shape = shape,
-        colors = ButtonDefaults.buttonColors(containerColor = color ?: c.primary, contentColor = c.onPrimary),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            contentColor = c.onPrimary,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = c.onPrimary.copy(alpha = 0.75f),
+        ),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
     ) {
         Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold)

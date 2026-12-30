@@ -310,6 +310,8 @@ class EngineTest {
 
     // ---------- مسئله‌های کلامی و قصه‌ها ----------
 
+    private val EQUATION = Regex("""(\d+)\s*([+\-−×])\s*(\d+)\s*=\s*(\d+)""")
+
     @Test
     fun `word problems include the numbers and use Latin digits`() {
         for (topic in Topic.entries) {
@@ -342,13 +344,14 @@ class EngineTest {
     }
 
     @Test
-    fun `five stories have valid pages and a correct final question`() {
-        assertEquals(5, STORIES.size)
-        assertEquals(5, STORIES.map { it.id }.distinct().size)
+    fun `twelve stories have 6 to 8 illustrated pages with numbers and a correct final question`() {
+        assertEquals(12, STORIES.size)
+        assertEquals(12, STORIES.map { it.id }.distinct().size)
+        assertEquals((0 until 12).toList(), STORIES.map { it.id })
         for (s in STORIES) {
             assertTrue(s.title.isNotBlank())
-            assertTrue("قصه‌ی ${s.title} باید چند صفحه داشته باشد", s.pages.size >= 3)
-            assertTrue(s.pages.all { it.isNotBlank() })
+            assertTrue("قصه‌ی ${s.title} باید 6 تا 8 صفحه داشته باشد", s.pages.size in 6..8)
+            assertTrue(s.emoji.isNotBlank())
             val quiz = s.quiz
             assertEquals("جواب سؤال قصه‌ی ${s.title} با عملیاتش نمی‌خواند", quiz.computed, quiz.answer)
             assertTrue(quiz.answer >= 0)
@@ -358,12 +361,42 @@ class EngineTest {
             assertTrue(quiz.options.all { it >= 0 })
             assertTrue(quiz.explanation.isNotBlank())
             assertLatin(s.title, "عنوان قصه")
-            s.pages.forEachIndexed { i, p -> assertLatin(p, "قصه‌ی ${s.title} صفحه‌ی $i") }
             assertLatin(quiz.prompt, "سؤال قصه‌ی ${s.title}")
             assertLatin(quiz.explanation, "توضیح قصه‌ی ${s.title}")
             quiz.optionLabels().forEach { assertLatin(it, "گزینه‌ی قصه") }
             assertTrue(quiz.topic in Topic.entries)
             if (quiz.topic == Topic.SUB) assertTrue(quiz.a >= quiz.b)
+
+            var equations = 0
+            s.pages.forEachIndexed { i, p ->
+                val where = "قصه‌ی ${s.title} صفحه‌ی $i"
+                assertLatin(p.text, where)
+                assertTrue("$where باید دست‌کم یک عدد داشته باشد", p.text.any { it in '0'..'9' })
+                assertTrue("$where تصویرش خیلی بزرگ است", p.total in 1..48)
+                assertTrue("$where تعداد خط‌خورده نامعتبر است", p.crossed in 0..p.total)
+                assertTrue("$where تعداد ستون نامعتبر است", p.perRow in 1..7)
+                val rows = (p.total + p.perRow - 1) / p.perRow
+                assertTrue("$where تصویرش بیش از 8 ردیف دارد", rows in 1..8)
+                // هر عبارت محاسبه‌ای که در متن صفحه آمده باید درست باشد.
+                for (m in EQUATION.findAll(p.text)) {
+                    val (a, op, b, r) = m.destructured
+                    val x = a.toInt()
+                    val y = b.toInt()
+                    val expected = when (op) {
+                        "+" -> x + y
+                        "-", "−" -> x - y
+                        "×" -> x * y
+                        else -> error("عملگر ناشناخته: $op")
+                    }
+                    assertEquals("$where: ${m.value} غلط است", expected, r.toInt())
+                    equations++
+                }
+            }
+            assertTrue("قصه‌ی ${s.title} باید دست‌کم یک جمله‌ی محاسبه‌ی کامل مثل 3 × 4 = 12 داشته باشد", equations >= 1)
+        }
+        // هر سه عملگر باید چند قصه داشته باشند.
+        for (t in Topic.entries) {
+            assertTrue("درس $t باید دست‌کم 2 قصه داشته باشد", STORIES.count { it.quiz.topic == t } >= 2)
         }
     }
 

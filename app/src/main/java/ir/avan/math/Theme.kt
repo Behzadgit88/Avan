@@ -54,69 +54,88 @@ val AvanColors.topicColorOf: (Topic) -> Color
 
 /** رنگ اصلی برای نشان‌دادن پالت کنار نامش در صفحه‌ی تم. */
 fun ThemePalette.previewColors(): List<Color> = when (this) {
-    ThemePalette.BLUE -> listOf(Color(0xFF4778D0), Color(0xFF8067C8), Color(0xFF159B83))
-    ThemePalette.PINK -> listOf(Color(0xFFE5679A), Color(0xFF9B6BD6), Color(0xFF1F9E8B))
-    ThemePalette.GREEN -> listOf(Color(0xFF2E9E6B), Color(0xFF8067C8), Color(0xFFE08A2E))
+    ThemePalette.BLUE -> listOf(Color(0xFF2F80FF), Color(0xFF8B5CF6), Color(0xFF0FB5A0))
+    ThemePalette.PINK -> listOf(Color(0xFFF2508E), Color(0xFFA855F7), Color(0xFF0FB5A0))
+    ThemePalette.GREEN -> listOf(Color(0xFF12A86B), Color(0xFF8B5CF6), Color(0xFFFF9F43))
 }
+
+// ---------- کمک‌کننده‌های رنگ: برای ساخت سایه‌روشن و گرادیان‌های شاد ----------
+
+/** ترکیب دو رنگ؛ t=0 همان این رنگ و t=1 رنگ دیگر است. */
+fun Color.mix(other: Color, t: Float): Color {
+    val k = t.coerceIn(0f, 1f)
+    return Color(
+        red = red + (other.red - red) * k,
+        green = green + (other.green - green) * k,
+        blue = blue + (other.blue - blue) * k,
+        alpha = alpha + (other.alpha - alpha) * k,
+    )
+}
+
+/** رنگ روشن‌تر و شادتر (برای بالای گرادیان دکمه‌ها و کارت‌ها). */
+fun Color.lighten(f: Float): Color = mix(Color.White, f)
+
+/** رنگ تیره‌تر (برای لبه‌ی پایین دکمه‌ها و سایه‌ی رنگی). */
+fun Color.darken(f: Float): Color = mix(Color.Black, f)
 
 private val blueLight = AvanColors(
     isDark = false,
-    background = Color(0xFFF5F7FC), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFEAF0FA),
-    ink = Color(0xFF24324A), muted = Color(0xFF6F7C93), primary = Color(0xFF4778D0), onPrimary = Color.White,
-    soft = Color(0xFFE7F6F1), cream = Color(0xFFFFF8E9), orange = Color(0xFFFFB45B), purple = Color(0xFF8067C8),
-    correct = Color(0xFF2E9E6B), correctBg = Color(0xFFE3F6EC), wrong = Color(0xFFD9534F), wrongBg = Color(0xFFFDE8E8),
-    gold = Color(0xFFFFB300), fadedStar = Color(0xFFC9D3E3),
-    addColor = Color(0xFF4778D0), subColor = Color(0xFF8067C8), mulColor = Color(0xFF159B83),
+    background = Color(0xFFF2F8FF), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFDCEBFF),
+    ink = Color(0xFF1F2C46), muted = Color(0xFF64748F), primary = Color(0xFF2F80FF), onPrimary = Color.White,
+    soft = Color(0xFFD9F7EE), cream = Color(0xFFFFF6DC), orange = Color(0xFFFF9F43), purple = Color(0xFF7B5CE6),
+    correct = Color(0xFF16A36A), correctBg = Color(0xFFD6F7E6), wrong = Color(0xFFE04848), wrongBg = Color(0xFFFFE3E3),
+    gold = Color(0xFFFFB300), fadedStar = Color(0xFFC5D3EA),
+    addColor = Color(0xFF2F80FF), subColor = Color(0xFF8B5CF6), mulColor = Color(0xFF0FB5A0),
 )
 
 private val blueDark = AvanColors(
     isDark = true,
-    background = Color(0xFF121826), surface = Color(0xFF1C2436), surfaceAlt = Color(0xFF26314A),
-    ink = Color(0xFFEDF2FB), muted = Color(0xFF9AA8C0), primary = Color(0xFF7FA8F0), onPrimary = Color(0xFF10182A),
-    soft = Color(0xFF1E2C44), cream = Color(0xFF2C2820), orange = Color(0xFFFFC178), purple = Color(0xFFB39DEE),
-    correct = Color(0xFF58C795), correctBg = Color(0xFF1B3329), wrong = Color(0xFFF08A86), wrongBg = Color(0xFF3A2323),
-    gold = Color(0xFFFFC94D), fadedStar = Color(0xFF3E4A63),
-    addColor = Color(0xFF7FA8F0), subColor = Color(0xFFB39DEE), mulColor = Color(0xFF4FC3AE),
+    background = Color(0xFF101827), surface = Color(0xFF1A2338), surfaceAlt = Color(0xFF26334F),
+    ink = Color(0xFFF0F5FF), muted = Color(0xFFA3B2CC), primary = Color(0xFF6EB4FF), onPrimary = Color(0xFF0B1730),
+    soft = Color(0xFF1B3348), cream = Color(0xFF33291C), orange = Color(0xFFFFC078), purple = Color(0xFFC0A6FF),
+    correct = Color(0xFF4FD69C), correctBg = Color(0xFF163A2C), wrong = Color(0xFFFF8E8E), wrongBg = Color(0xFF422222),
+    gold = Color(0xFFFFD24D), fadedStar = Color(0xFF3B4B6B),
+    addColor = Color(0xFF6EB4FF), subColor = Color(0xFFC0A6FF), mulColor = Color(0xFF3FE0C8),
 )
 
 private val pinkLight = AvanColors(
     isDark = false,
-    background = Color(0xFFFFF5F8), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFFCE7EF),
-    ink = Color(0xFF3A2430), muted = Color(0xFF8A7080), primary = Color(0xFFD9558C), onPrimary = Color.White,
-    soft = Color(0xFFFDEBF2), cream = Color(0xFFFFF8E9), orange = Color(0xFFFFB45B), purple = Color(0xFF9B6BD6),
-    correct = Color(0xFF2E9E6B), correctBg = Color(0xFFE3F6EC), wrong = Color(0xFFD9534F), wrongBg = Color(0xFFFDE8E8),
-    gold = Color(0xFFFFB300), fadedStar = Color(0xFFE3C9D4),
-    addColor = Color(0xFFD9558C), subColor = Color(0xFF9B6BD6), mulColor = Color(0xFF1F9E8B),
+    background = Color(0xFFFFF2F8), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFFFDFEE),
+    ink = Color(0xFF3A1F33), muted = Color(0xFF9A6B85), primary = Color(0xFFF2508E), onPrimary = Color.White,
+    soft = Color(0xFFFFE3F0), cream = Color(0xFFFFF6DC), orange = Color(0xFFFF9F43), purple = Color(0xFFA855F7),
+    correct = Color(0xFF16A36A), correctBg = Color(0xFFD6F7E6), wrong = Color(0xFFE04848), wrongBg = Color(0xFFFFE3E3),
+    gold = Color(0xFFFFB300), fadedStar = Color(0xFFF0C6DA),
+    addColor = Color(0xFFF2508E), subColor = Color(0xFFA855F7), mulColor = Color(0xFF0FB5A0),
 )
 
 private val pinkDark = AvanColors(
     isDark = true,
-    background = Color(0xFF1B1218), surface = Color(0xFF261A22), surfaceAlt = Color(0xFF35242F),
-    ink = Color(0xFFF8EDF3), muted = Color(0xFFB9A1AE), primary = Color(0xFFF08DB6), onPrimary = Color(0xFF2B1420),
-    soft = Color(0xFF2F1F2A), cream = Color(0xFF2C2820), orange = Color(0xFFFFC178), purple = Color(0xFFB79DEE),
-    correct = Color(0xFF58C795), correctBg = Color(0xFF1B3329), wrong = Color(0xFFF08A86), wrongBg = Color(0xFF3A2323),
-    gold = Color(0xFFFFC94D), fadedStar = Color(0xFF4A3540),
-    addColor = Color(0xFFF08DB6), subColor = Color(0xFFB79DEE), mulColor = Color(0xFF4FC3AE),
+    background = Color(0xFF1D1220), surface = Color(0xFF2A1B2E), surfaceAlt = Color(0xFF3B2742),
+    ink = Color(0xFFFDEEF6), muted = Color(0xFFC6A6BC), primary = Color(0xFFFF8DC0), onPrimary = Color(0xFF36102A),
+    soft = Color(0xFF3A2138), cream = Color(0xFF33291C), orange = Color(0xFFFFC078), purple = Color(0xFFC9A6FF),
+    correct = Color(0xFF4FD69C), correctBg = Color(0xFF163A2C), wrong = Color(0xFFFF8E8E), wrongBg = Color(0xFF422222),
+    gold = Color(0xFFFFD24D), fadedStar = Color(0xFF553A50),
+    addColor = Color(0xFFFF8DC0), subColor = Color(0xFFC9A6FF), mulColor = Color(0xFF3FE0C8),
 )
 
 private val greenLight = AvanColors(
     isDark = false,
-    background = Color(0xFFF1FAF6), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFE1F3EA),
-    ink = Color(0xFF1E3A31), muted = Color(0xFF66807A), primary = Color(0xFF2E9E6B), onPrimary = Color.White,
-    soft = Color(0xFFDDF3E9), cream = Color(0xFFFFF8E9), orange = Color(0xFFE08A2E), purple = Color(0xFF8067C8),
-    correct = Color(0xFF2E9E6B), correctBg = Color(0xFFDCF3E6), wrong = Color(0xFFD9534F), wrongBg = Color(0xFFFDE8E8),
-    gold = Color(0xFFF5A800), fadedStar = Color(0xFFC4D8CE),
-    addColor = Color(0xFF2E9E6B), subColor = Color(0xFF8067C8), mulColor = Color(0xFFD97A1E),
+    background = Color(0xFFEFFBF5), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFD4F5E3),
+    ink = Color(0xFF12382A), muted = Color(0xFF5A8474), primary = Color(0xFF12A86B), onPrimary = Color.White,
+    soft = Color(0xFFD4F5E3), cream = Color(0xFFFFF6DC), orange = Color(0xFFFF9F43), purple = Color(0xFF8B5CF6),
+    correct = Color(0xFF12A86B), correctBg = Color(0xFFD6F7E6), wrong = Color(0xFFE04848), wrongBg = Color(0xFFFFE3E3),
+    gold = Color(0xFFFFB300), fadedStar = Color(0xFFBFDCCB),
+    addColor = Color(0xFF12A86B), subColor = Color(0xFF8B5CF6), mulColor = Color(0xFFF08A1C),
 )
 
 private val greenDark = AvanColors(
     isDark = true,
-    background = Color(0xFF0F1A16), surface = Color(0xFF17251F), surfaceAlt = Color(0xFF22352C),
-    ink = Color(0xFFEAF5EF), muted = Color(0xFF95AEA1), primary = Color(0xFF56C08E), onPrimary = Color(0xFF0D2419),
-    soft = Color(0xFF1A2B24), cream = Color(0xFF2B271F), orange = Color(0xFFFFC178), purple = Color(0xFFB39DEE),
-    correct = Color(0xFF58C795), correctBg = Color(0xFF1B3329), wrong = Color(0xFFF08A86), wrongBg = Color(0xFF3A2323),
-    gold = Color(0xFFFFC94D), fadedStar = Color(0xFF36483F),
-    addColor = Color(0xFF56C08E), subColor = Color(0xFFB39DEE), mulColor = Color(0xFFF0A85C),
+    background = Color(0xFF0D1A15), surface = Color(0xFF152720), surfaceAlt = Color(0xFF203A2F),
+    ink = Color(0xFFEAF8F0), muted = Color(0xFF9BB8AA), primary = Color(0xFF3FD694), onPrimary = Color(0xFF06291A),
+    soft = Color(0xFF173328), cream = Color(0xFF33291C), orange = Color(0xFFFFC078), purple = Color(0xFFC0A6FF),
+    correct = Color(0xFF4FD69C), correctBg = Color(0xFF163A2C), wrong = Color(0xFFFF8E8E), wrongBg = Color(0xFF422222),
+    gold = Color(0xFFFFD24D), fadedStar = Color(0xFF35503F),
+    addColor = Color(0xFF3FD694), subColor = Color(0xFFC0A6FF), mulColor = Color(0xFFFFB05C),
 )
 
 fun avanColors(palette: ThemePalette, dark: Boolean): AvanColors = when (palette) {
