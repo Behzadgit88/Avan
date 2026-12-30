@@ -1,6 +1,7 @@
 package ir.avan.math
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -46,7 +50,7 @@ import kotlin.random.Random
 /**
  * سیستم طراحی «ماجراجویی جنگل قهرمان ریاضی»:
  * جنگل زمردی عمیق، نور طلایی گرم، قاب‌های چوبی، سطح‌های کاغذی کرم و جوجه‌ی زرد همراه کودک.
- * همه‌چیز برداری (Canvas) است تا اپ آفلاین و سبک بماند و شخصیت در همه‌ی صفحه‌ها یکدست باشد.
+ * پس‌زمینه و جوجه تصویر واقعی پرجزئیات‌اند و ذرات و گل‌ها با Canvas روی آن‌ها می‌نشینند؛ همه‌چیز آفلاین داخل اپ است.
  */
 object Forest {
     val deep = Color(0xFF06231A)
@@ -88,172 +92,28 @@ fun AvanMascot(
         MascotMood.ENCOURAGE -> "جوجه‌ی همراه در حال دلداری دادن"
         MascotMood.THINKING -> "جوجه‌ی همراه در حال فکر کردن"
     }
-    Canvas(
-        modifier
-            .size(size)
-            .semantics { contentDescription = label },
-    ) {
-        val w = this.size.width
-        val h = this.size.height
-        val cx = w / 2f
-        val u = minOf(w, h) / 100f // واحد مقیاس
-
-        // سایه‌ی نرم زیر پا
-        drawOval(
-            color = Color.Black.copy(alpha = 0.18f),
-            topLeft = Offset(cx - 30f * u, h - 12f * u),
-            size = Size(60f * u, 10f * u),
-        )
-
-        // کوله‌پشتی سبز (پشت بدن، سمت راست)
-        drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Forest.backpack.lighten(0.18f), Forest.backpack.darken(0.15f))),
-            topLeft = Offset(cx + 16f * u, 42f * u),
-            size = Size(24f * u, 34f * u),
-            cornerRadius = CornerRadius(9f * u),
-        )
-        drawRoundRect(
-            color = Forest.gold,
-            topLeft = Offset(cx + 21f * u, 52f * u),
-            size = Size(14f * u, 12f * u),
-            cornerRadius = CornerRadius(5f * u),
-        )
-        // بند کوله روی سینه
-        drawLine(
-            Forest.backpack.darken(0.1f),
-            Offset(cx - 18f * u, 58f * u), Offset(cx + 18f * u, 76f * u),
-            strokeWidth = 5f * u, cap = StrokeCap.Round,
-        )
-
-        // پاها
-        for (dx in listOf(-13f, 13f)) {
-            drawLine(
-                Forest.beak,
-                Offset(cx + dx * u, 86f * u), Offset(cx + dx * u, 94f * u),
-                strokeWidth = 4.5f * u, cap = StrokeCap.Round,
-            )
-            for (toe in listOf(-6f, 0f, 6f)) {
-                drawLine(
-                    Forest.beak,
-                    Offset(cx + dx * u, 94f * u), Offset(cx + (dx + toe) * u, 97.5f * u),
-                    strokeWidth = 3.5f * u, cap = StrokeCap.Round,
-                )
-            }
-        }
-
-        // بدن گرد با گرادیان سه‌بعدی
-        drawOval(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFFFFF3A6), Forest.chick, Forest.chickDeep),
-                center = Offset(cx - 12f * u, 34f * u),
-                radius = 62f * u,
-            ),
-            topLeft = Offset(cx - 34f * u, 14f * u),
-            size = Size(68f * u, 76f * u),
-        )
-        // شکم کرم
-        drawOval(
-            color = Color(0xFFFFF8DC).copy(alpha = 0.92f),
-            topLeft = Offset(cx - 19f * u, 56f * u),
-            size = Size(38f * u, 30f * u),
-        )
-
-        // بال‌ها: در جشن بالا، در دلداری باز و مهربان، در حالت عادی کنار بدن
-        val wingColor = Forest.chickDeep
-        when (mood) {
-            MascotMood.CELEBRATE -> {
-                drawWing(Offset(cx - 30f * u, 52f * u), -1f, raised = true, u, wingColor)
-                drawWing(Offset(cx + 30f * u, 52f * u), 1f, raised = true, u, wingColor)
-            }
-            MascotMood.ENCOURAGE -> {
-                drawWing(Offset(cx - 31f * u, 60f * u), -1f, raised = false, u, wingColor)
-                drawWing(Offset(cx + 31f * u, 60f * u), 1f, raised = false, u, wingColor)
-            }
-            else -> {
-                drawWing(Offset(cx - 31f * u, 58f * u), -1f, raised = false, u, wingColor)
-                drawWing(Offset(cx + 31f * u, 58f * u), 1f, raised = false, u, wingColor)
-            }
-        }
-
-        // کاکل
-        for ((dx, tilt) in listOf(-8f to -14f, 0f to 0f, 8f to 14f)) {
-            val tuft = Path().apply {
-                moveTo(cx + dx * u, 16f * u)
-                quadraticTo(cx + (dx + tilt) * u, 2f * u, cx + (dx + tilt * 0.4f) * u, 0.5f * u)
-                quadraticTo(cx + (dx + 5f) * u, 8f * u, cx + (dx + 6f) * u, 16f * u)
-                close()
-            }
-            drawPath(tuft, Forest.chickDeep)
-        }
-
-        // لپ‌های صورتی
-        drawCircle(Forest.cheek.copy(alpha = 0.65f), radius = 7f * u, center = Offset(cx - 21f * u, 50f * u))
-        drawCircle(Forest.cheek.copy(alpha = 0.65f), radius = 7f * u, center = Offset(cx + 21f * u, 50f * u))
-
-        // چشم‌های بزرگ و درخشان
-        val eyeY = 40f * u
-        val lookX = if (mood == MascotMood.THINKING) 2.5f * u else 0f
-        val lookY = if (mood == MascotMood.THINKING) -2f * u else 0f
-        for (dx in listOf(-13f, 13f)) {
-            val ex = cx + dx * u
-            drawOval(Color.White, topLeft = Offset(ex - 8.5f * u, eyeY - 10f * u), size = Size(17f * u, 20f * u))
-            drawCircle(Color(0xFF263238), radius = 5.6f * u, center = Offset(ex + lookX, eyeY + lookY))
-            drawCircle(Color.White, radius = 2.1f * u, center = Offset(ex + lookX - 1.8f * u, eyeY + lookY - 2.2f * u))
-            drawCircle(Color.White.copy(alpha = 0.85f), radius = 1.1f * u, center = Offset(ex + lookX + 2.2f * u, eyeY + lookY + 2.4f * u))
-        }
-        // ابروها بر اساس حالت
-        val browColor = Color(0xFF8A5A00)
-        when (mood) {
-            MascotMood.ENCOURAGE -> {
-                drawLine(browColor, Offset(cx - 20f * u, 27f * u), Offset(cx - 7f * u, 24f * u), 3f * u, StrokeCap.Round)
-                drawLine(browColor, Offset(cx + 20f * u, 27f * u), Offset(cx + 7f * u, 24f * u), 3f * u, StrokeCap.Round)
-            }
-            MascotMood.THINKING -> {
-                drawLine(browColor, Offset(cx - 20f * u, 25f * u), Offset(cx - 7f * u, 27f * u), 3f * u, StrokeCap.Round)
-                drawLine(browColor, Offset(cx + 7f * u, 24f * u), Offset(cx + 20f * u, 25f * u), 3f * u, StrokeCap.Round)
-            }
-            else -> {
-                drawLine(browColor, Offset(cx - 20f * u, 26f * u), Offset(cx - 7f * u, 24.5f * u), 3f * u, StrokeCap.Round)
-                drawLine(browColor, Offset(cx + 7f * u, 24.5f * u), Offset(cx + 20f * u, 26f * u), 3f * u, StrokeCap.Round)
-            }
-        }
-
-        // نوک نارنجی: در جشن باز و خندان
-        val beakTop = 49f * u
-        val upperBeak = Path().apply {
-            moveTo(cx - 8f * u, beakTop)
-            quadraticTo(cx, beakTop - 4f * u, cx + 8f * u, beakTop)
-            quadraticTo(cx, beakTop + 7f * u, cx - 8f * u, beakTop)
-            close()
-        }
-        drawPath(upperBeak, Forest.beak)
-        if (mood == MascotMood.CELEBRATE) {
-            val lowerBeak = Path().apply {
-                moveTo(cx - 6f * u, beakTop + 5f * u)
-                quadraticTo(cx, beakTop + 13f * u, cx + 6f * u, beakTop + 5f * u)
-                quadraticTo(cx, beakTop + 8f * u, cx - 6f * u, beakTop + 5f * u)
-                close()
-            }
-            drawPath(lowerBeak, Forest.beak.darken(0.12f))
-        }
-
-        // جرقه‌های جشن / قلب دلداری / حباب فکر
-        when (mood) {
-            MascotMood.CELEBRATE -> {
-                drawSparkle(Offset(cx - 42f * u, 22f * u), 7f * u, Forest.gold)
-                drawSparkle(Offset(cx + 42f * u, 16f * u), 8f * u, Forest.gold)
-                drawSparkle(Offset(cx + 38f * u, 44f * u), 5.5f * u, Color(0xFFFF8FB3))
-                drawSparkle(Offset(cx - 40f * u, 48f * u), 5f * u, Forest.leafLight)
-            }
-            MascotMood.ENCOURAGE -> drawHeart(Offset(cx + 40f * u, 26f * u), 8f * u, Color(0xFFFF7B93))
-            MascotMood.THINKING -> {
-                drawCircle(Color.White.copy(alpha = 0.9f), radius = 3.5f * u, center = Offset(cx + 31f * u, 30f * u))
-                drawCircle(Color.White.copy(alpha = 0.9f), radius = 5f * u, center = Offset(cx + 38f * u, 21f * u))
-                drawCircle(Color.White.copy(alpha = 0.95f), radius = 7f * u, center = Offset(cx + 44f * u, 11f * u))
-            }
-            MascotMood.HAPPY -> drawSparkle(Offset(cx + 41f * u, 24f * u), 5.5f * u, Forest.gold)
-        }
+    val image = when (mood) {
+        MascotMood.HAPPY -> R.drawable.chick_happy
+        MascotMood.CELEBRATE -> R.drawable.chick_celebrate
+        MascotMood.ENCOURAGE -> R.drawable.chick_comfort
+        MascotMood.THINKING -> R.drawable.chick_thinking
     }
+    // پرش و کج‌شدن ملایم با فاز مشترک؛ با «کاهش انیمیشن‌ها» کاملاً ثابت است.
+    val phase = rememberSheenPhase()
+    val bounce = if (LocalReduceMotion.current) 0f else sin(phase * 6.283f) * size.value * 0.035f
+    val tilt = if (LocalReduceMotion.current) 0f else sin(phase * 6.283f + 0.8f) * 2.2f
+    Image(
+        painter = painterResource(image),
+        contentDescription = label,
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                translationY = -bounce
+                rotationZ = tilt
+            }
+            .semantics { contentDescription = label },
+    )
 }
 
 private fun DrawScope.drawWing(base: Offset, side: Float, raised: Boolean, u: Float, color: Color) {
@@ -432,91 +292,59 @@ fun ForestScene(
     modifier: Modifier = Modifier,
     dark: Boolean = true,
 ) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        // آسمان/عمق جنگل
-        drawRect(
-            brush = Brush.verticalGradient(
-                if (dark) listOf(Forest.deep, Forest.emerald, Color(0xFF0E4A2E))
-                else listOf(Color(0xFFBFE8C8), Color(0xFF8FD6A4), Color(0xFF5FB877)),
-            ),
-            size = size,
+    Box(modifier) {
+        // تصویر واقعی جنگل پرجزئیات؛ در حالت روشن کمی روشن‌تر دیده می‌شود.
+        Image(
+            painter = painterResource(R.drawable.forest_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+            alpha = if (dark) 1f else 0.82f,
         )
-        // هاله‌ی نور طلایی
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Forest.gold.copy(alpha = if (dark) 0.42f else 0.55f), Color.Transparent),
-                center = Offset(w * 0.82f, h * 0.06f),
-                radius = w * 0.55f,
-            ),
-            center = Offset(w * 0.82f, h * 0.06f),
-            radius = w * 0.55f,
-        )
-        // پرتوهای نور ملایم
-        for (i in 0 until 3) {
-            val x = w * (0.55f + i * 0.18f)
-            val ray = Path().apply {
-                moveTo(x, 0f)
-                lineTo(x + w * 0.07f, 0f)
-                lineTo(x - w * 0.16f, h * 0.62f)
-                lineTo(x - w * 0.26f, h * 0.62f)
-                close()
-            }
-            drawPath(ray, Forest.gold.copy(alpha = if (dark) 0.05f else 0.10f))
-        }
-        // تپه‌های لایه‌ای
-        drawHill(h * 0.78f, h * 0.70f, if (dark) Color(0xFF0E4A2E) else Color(0xFF4FA968))
-        drawHill(h * 0.90f, h * 0.82f, if (dark) Color(0xFF09331F) else Color(0xFF35854F))
-
-        // درخت‌های کناری با عمق
-        val rnd = Random(23)
-        for (i in 0 until 14) {
-            val left = i % 2 == 0
-            val x = if (left) rnd.nextFloat() * w * 0.13f + 4f else w - (rnd.nextFloat() * w * 0.13f + 4f)
-            val baseY = h * (0.24f + 0.72f * (i / 14f))
-            val treeH = h * (0.10f + rnd.nextFloat() * 0.07f)
-            drawTree(x, baseY, treeH, dark)
-        }
-        // سنگ‌ها و گیاهان کف جنگل
-        for (i in 0 until 7) {
-            val x = rnd.nextFloat() * w
-            val y = h * (0.90f + rnd.nextFloat() * 0.08f)
-            val r = 12f + rnd.nextFloat() * 22f
-            drawOval(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFF9AA7A0), Color(0xFF5E6E66)),
-                    center = Offset(x - r * 0.3f, y - r * 0.3f),
-                    radius = r * 1.4f,
+        // پوشش سبز تیره‌ی ملایم برای خوانایی متن روی تصویر
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Forest.deep.copy(alpha = if (dark) 0.38f else 0.10f),
+                            Color.Transparent,
+                            Forest.deep.copy(alpha = if (dark) 0.45f else 0.16f),
+                        ),
+                    ),
                 ),
-                topLeft = Offset(x - r, y - r * 0.55f),
-                size = Size(r * 2f, r * 1.1f),
-            )
-        }
-        for (i in 0 until 26) {
-            val x = rnd.nextFloat() * w
-            val y = h * (0.88f + rnd.nextFloat() * 0.11f)
-            drawGrassTuft(x, y, 14f + rnd.nextFloat() * 16f, dark)
-        }
-        // گل‌های رشد جنگل: هرچه ستاره بیشتر، گل بیشتر
-        val flowerCount = (growth.coerceIn(0f, 1f) * 22).toInt()
-        val flowerColors = listOf(Color(0xFFFF8FB3), Forest.gold, Color(0xFFC4A6FF), Color(0xFFFF9E6B))
-        val frnd = Random(41)
-        repeat(flowerCount) { i ->
-            val x = frnd.nextFloat() * w
-            val y = h * (0.89f + frnd.nextFloat() * 0.10f)
-            drawFlower(x, y, 7f + frnd.nextFloat() * 6f, flowerColors[i % flowerColors.size])
-        }
-        // ذرات درخشان طلایی
-        val prnd = Random(7)
-        repeat(20) { i ->
-            val bx = prnd.nextFloat() * w
-            val by = prnd.nextFloat() * h * 0.82f
-            val r = 1.8f + prnd.nextFloat() * 3.2f
-            val dx = sin((phase * 6.28f + i * 1.7f)) * 7f
-            val dy = sin((phase * 6.28f + i * 2.3f)) * 9f
-            val alpha = 0.25f + 0.35f * (0.5f + 0.5f * sin(phase * 6.28f + i))
-            drawCircle(Forest.gold.copy(alpha = alpha), radius = r, center = Offset(bx + dx, by + dy))
+        )
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val rnd = Random(23)
+            // گیاهان کف جنگل روی تصویر
+            for (i in 0 until 26) {
+                val x = rnd.nextFloat() * w
+                val y = h * (0.88f + rnd.nextFloat() * 0.11f)
+                drawGrassTuft(x, y, 14f + rnd.nextFloat() * 16f, dark)
+            }
+            // گل‌های رشد جنگل: هرچه ستاره بیشتر، گل بیشتر
+            val flowerCount = (growth.coerceIn(0f, 1f) * 22).toInt()
+            val flowerColors = listOf(Color(0xFFFF8FB3), Forest.gold, Color(0xFFC4A6FF), Color(0xFFFF9E6B))
+            val frnd = Random(41)
+            repeat(flowerCount) { i ->
+                val x = frnd.nextFloat() * w
+                val y = h * (0.89f + frnd.nextFloat() * 0.10f)
+                drawFlower(x, y, 7f + frnd.nextFloat() * 6f, flowerColors[i % flowerColors.size])
+            }
+            // ذرات درخشان طلایی
+            val prnd = Random(7)
+            repeat(20) { i ->
+                val bx = prnd.nextFloat() * w
+                val by = prnd.nextFloat() * h * 0.82f
+                val r = 1.8f + prnd.nextFloat() * 3.2f
+                val dx = sin((phase * 6.28f + i * 1.7f)) * 7f
+                val dy = sin((phase * 6.28f + i * 2.3f)) * 9f
+                val alpha = 0.25f + 0.35f * (0.5f + 0.5f * sin(phase * 6.28f + i))
+                drawCircle(Forest.gold.copy(alpha = alpha), radius = r, center = Offset(bx + dx, by + dy))
+            }
         }
     }
 }

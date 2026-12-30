@@ -133,3 +133,38 @@ val fetchVazirmatnFonts by tasks.registering {
     }
 }
 tasks.named("preBuild") { dependsOn(fetchVazirmatnFonts) }
+
+// تصاویر پرجزئیات جنگل و جوجه داخل اپ‌اند؛ نسخه‌ی متنی base64 آن‌ها در
+// tools/assets-b64 نگه داشته می‌شود تا از راه‌هایی که فایل باینری نمی‌پذیرند هم
+// قابل پوش باشند. اگر تصویرها در checkout نباشند، پیش از ساخت از روی همان
+// فایل‌های متنی بازسازی و با SHA-256 بررسی می‌شوند.
+val decodeImageAssets by tasks.registering {
+    val assets = mapOf(
+        "forest_bg.webp" to "4da0bb2eef451822f6e43e2f5d00e311fc0cc788bd15b27207e00fd30cacb4d1",
+        "chick_happy.webp" to "e5a9d6710ddb21979ef408f0d554bbfb9dcff3d12559e3f951f212aecb210c33",
+        "chick_celebrate.webp" to "ea6509a8ebdaec5f2b16b5f54c10ba00c37cd16b49e465eb3b893fa0bcd92548",
+        "chick_thinking.webp" to "2ed57821c3a505d2aa4c74252c0f05c9a146633ad39e4016cd9fc626539edb72",
+        "chick_comfort.webp" to "e79a096ca21dd5fd3447048f9012b7b2310b9f7d98d9d7a72d123df911795eb7",
+    )
+    val drawableDir = layout.projectDirectory.dir("src/main/res/drawable-nodpi").asFile
+    val encodedDir = rootProject.layout.projectDirectory.dir("tools/assets-b64").asFile
+    onlyIf { assets.keys.any { !File(drawableDir, it).exists() } }
+    doLast {
+        fun sha256(file: File): String =
+            MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+                .joinToString("") { "%02x".format(it) }
+        drawableDir.mkdirs()
+        for ((name, hash) in assets) {
+            val target = File(drawableDir, name)
+            if (!target.exists()) {
+                val encoded = File(encodedDir, "$name.b64")
+                check(encoded.exists()) { "فایل متنی تصویر $name پیدا نشد" }
+                val bytes = java.util.Base64.getMimeDecoder()
+                    .decode(encoded.readText())
+                target.writeBytes(bytes)
+            }
+            check(sha256(target) == hash) { "SHA-256 تصویر $name درست نیست" }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(decodeImageAssets) }
