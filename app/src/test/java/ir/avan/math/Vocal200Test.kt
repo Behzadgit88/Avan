@@ -171,7 +171,7 @@ class Vocal200Test {
 
         store.recordExercise(Topic.ADD, 1, 5, 5)
         assertEquals(2, store.unlockedLevel(Topic.ADD))
-        assertEquals(1, kv.getInt("unlocked_ADD", 1))
+        assertEquals(2, kv.getInt("unlocked_ADD", 1))
 
         // شبیه‌سازی پاک شدن ستاره‌ها: قفل نباید برگردد
         kv.putInt("p1/stars_ADD_1", 0)
