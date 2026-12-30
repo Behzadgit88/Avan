@@ -365,7 +365,7 @@ fun StoriesListScreen(done: Set<Int>, onBack: () -> Unit, onOpen: (Int) -> Unit)
         Row(verticalAlignment = Alignment.CenterVertically) {
             AvanMascot(MascotMood.THINKING, size = 72.dp)
             Text(
-                "آوان قصه‌ها را برایت می‌خواند؛ گوش کن و جواب سؤال آخر را پیدا کن.",
+                "قصه‌ها را برایت می‌خوانم؛ گوش کن و جواب سؤال آخر را پیدا کن.",
                 color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 10.dp),
             )
@@ -543,7 +543,7 @@ fun SettingsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             AvanMascot(MascotMood.HAPPY, size = 64.dp)
             Text(
-                "اینجا جنگل آوان را به سلیقه‌ی خودت درمی‌آوری.",
+                "اینجا جنگل خودت را به سلیقه‌ی خودت درمی‌آوری.",
                 color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 10.dp),
             )

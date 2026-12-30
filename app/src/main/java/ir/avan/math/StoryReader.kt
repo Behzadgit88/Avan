@@ -52,6 +52,7 @@ fun StoryReaderScreen(
     onHome: () -> Unit,
     voiceOn: Boolean = false,
     voice: VoiceSpeaker? = null,
+    childName: String = "",
 ) {
     val c = LocalAvanColors.current
     val accent = c.topicColorOf(story.quiz.topic)
@@ -75,8 +76,8 @@ fun StoryReaderScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // متن خواندنی این صفحه برای دستیار صوتی
-        val spokenPage = if (page < totalPages) VoiceText.digitsToWords(story.pages[page].text)
-            else VoiceText.speakableStoryQuestion(story.quiz)
+        val spokenPage = if (page < totalPages) VoiceText.digitsToWords(story.pages[page].textFor(childName))
+            else VoiceText.speakableStoryQuestion(story.quiz, childName)
         LaunchedEffect(page, voiceOn) {
             if (voiceOn && voice != null) voice.speak(spokenPage) else voice?.stop()
         }
@@ -113,14 +114,14 @@ fun StoryReaderScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AvanMascot(MascotMood.HAPPY, size = 64.dp)
                 Text(
-                    "آوان قصه را می‌خواند؛ تو هم با چشم دنبال کن.",
+                    "قصه را برایت می‌خوانم؛ تو هم با چشم دنبال کن.",
                     color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 10.dp),
                 )
             }
             ParchmentCard(Modifier.fillMaxWidth()) {
                 Text(
-                    Bidi.fixMath(p.text),
+                    Bidi.fixMath(p.textFor(childName)),
                     Modifier.padding(18.dp),
                     fontSize = 19.sp, lineHeight = 34.sp, color = c.ink,
                 )
@@ -144,7 +145,7 @@ fun StoryReaderScreen(
                     AvanMascot(MascotMood.THINKING, size = 76.dp)
                     Text("سؤال پایان قصه", color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(Modifier.height(4.dp))
-                    Text(Bidi.fixMath(quiz.prompt), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink, textAlign = TextAlign.Center)
+                    Text(Bidi.fixMath(quiz.promptFor(childName)), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
                     StoryArt(quizArt, accent)
                 }
@@ -210,7 +211,7 @@ fun StoryReaderScreen(
                             color = c.correct, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text(Bidi.fixMath(quiz.explanation), color = c.ink, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 26.sp)
+                        Text(Bidi.fixMath(quiz.explanationFor(childName)), color = c.ink, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 26.sp)
                         Spacer(Modifier.height(4.dp))
                         Text("جایزه‌ی قصه: ${ProgressRules.STORY_REWARD_COINS} سکه 🪙", color = c.primary, fontSize = 13.sp)
                     }
@@ -220,7 +221,7 @@ fun StoryReaderScreen(
                         AvanMascot(MascotMood.ENCOURAGE, size = 84.dp)
                         Text("اشکالی نداره! یک بار دیگه امتحان کن 💪", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text("💡 ${Bidi.fixMath(quiz.explanation.substringBefore("=").trim()).ifBlank { "با دقت عددهای قصه را نگاه کن." }}", color = c.ink, fontSize = 13.sp, textAlign = TextAlign.Center)
+                        Text("💡 ${Bidi.fixMath(quiz.explanationFor(childName).substringBefore("=").trim()).ifBlank { "با دقت عددهای قصه را نگاه کن." }}", color = c.ink, fontSize = 13.sp, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(6.dp))
                         SecondaryButton("دوباره امتحان کن", Modifier.fillMaxWidth()) { storyAttempt++; onRetry() }
                     }

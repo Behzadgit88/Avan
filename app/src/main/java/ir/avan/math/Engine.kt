@@ -70,7 +70,7 @@ data class Question(
 
 /** متن مسئله‌های کلامی (با رقم‌های انگلیسی). */
 object WordProblems {
-    val names = listOf("آوان", "سارا", "علی", "نیلوفر", "رضا", "مریم", "امیر", "زهرا", "حسین", "فاطمه")
+    val names = listOf("دارا", "سارا", "علی", "نیلوفر", "رضا", "مریم", "امیر", "زهرا", "حسین", "فاطمه")
     private val objects = listOf("مداد", "سیب", "بادکنک", "شکلات", "توپ", "کتاب", "گل")
 
     fun templateCount(topic: Topic): Int = 2

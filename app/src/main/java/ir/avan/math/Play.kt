@@ -97,7 +97,7 @@ fun LevelsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AvanMascot(MascotMood.HAPPY, size = 72.dp)
                     Text(
-                        "آوان کنارت است؛ راه جنگلی را مرحله‌به‌مرحله جلو برو!",
+                        "جوجه‌ی همراهت کنارت است؛ راه جنگلی را مرحله‌به‌مرحله جلو برو!",
                         color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 10.dp),
                     )
@@ -236,7 +236,7 @@ fun LessonScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             AvanMascot(MascotMood.THINKING, size = 76.dp)
             Text(
-                "آوان اول راه را نشانت می‌دهد، بعد با هم تمرین می‌کنیم.",
+                "اول راه را نشانت می‌دهم، بعد با هم تمرین می‌کنیم.",
                 color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 10.dp),
             )

@@ -44,8 +44,8 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * سیستم طراحی «ماجراجویی جنگل آوان»:
- * جنگل زمردی عمیق، نور طلایی گرم، قاب‌های چوبی، سطح‌های کاغذی کرم و جوجه‌ی زرد آوان.
+ * سیستم طراحی «ماجراجویی جنگل قهرمان ریاضی»:
+ * جنگل زمردی عمیق، نور طلایی گرم، قاب‌های چوبی، سطح‌های کاغذی کرم و جوجه‌ی زرد همراه کودک.
  * همه‌چیز برداری (Canvas) است تا اپ آفلاین و سبک بماند و شخصیت در همه‌ی صفحه‌ها یکدست باشد.
  */
 object Forest {
@@ -69,11 +69,11 @@ object Forest {
     val backpack = Color(0xFF1F9D63)
 }
 
-/** حالت‌های جوجه‌ی آوان در سراسر برنامه. */
+/** حالت‌های جوجه‌ی همراه کودک در سراسر برنامه. */
 enum class MascotMood { HAPPY, CELEBRATE, ENCOURAGE, THINKING }
 
 /**
- * جوجه‌ی آوان: زرد، چشم‌های بزرگ و درخشان، لبخند دوستانه و کوله‌پشتی سبز کوچک.
+ * جوجه‌ی همراه کودک: زرد، چشم‌های بزرگ و درخشان، لبخند دوستانه و کوله‌پشتی سبز کوچک.
  * در همه‌ی صفحه‌ها با همین تناسبات و رنگ‌ها رسم می‌شود؛ فقط حالت چهره و بال‌ها عوض می‌شود.
  */
 @Composable
@@ -83,10 +83,10 @@ fun AvanMascot(
     size: Dp = 96.dp,
 ) {
     val label = when (mood) {
-        MascotMood.HAPPY -> "جوجه‌ی آوان"
-        MascotMood.CELEBRATE -> "جوجه‌ی آوان در حال جشن گرفتن"
-        MascotMood.ENCOURAGE -> "جوجه‌ی آوان در حال دلداری دادن"
-        MascotMood.THINKING -> "جوجه‌ی آوان در حال فکر کردن"
+        MascotMood.HAPPY -> "جوجه‌ی همراه"
+        MascotMood.CELEBRATE -> "جوجه‌ی همراه در حال جشن گرفتن"
+        MascotMood.ENCOURAGE -> "جوجه‌ی همراه در حال دلداری دادن"
+        MascotMood.THINKING -> "جوجه‌ی همراه در حال فکر کردن"
     }
     Canvas(
         modifier
@@ -587,7 +587,7 @@ private fun DrawScope.drawFlower(x: Float, y: Float, r: Float, petal: Color) {
     drawCircle(Forest.gold, radius = r * 0.5f, center = Offset(x, y))
 }
 
-/** کارت «جنگل تو» برای خانه و گزارش: رشد جنگل با ستاره‌ها + جوجه‌ی آوان. */
+/** کارت «جنگل تو» برای خانه و گزارش: رشد جنگل با ستاره‌ها + جوجه‌ی همراه. */
 @Composable
 fun GrowingForestCard(totalStars: Int, modifier: Modifier = Modifier) {
     val growth = (totalStars / ProgressRules.MAX_TOTAL_STARS.toFloat()).coerceIn(0f, 1f)

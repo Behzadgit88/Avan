@@ -73,12 +73,13 @@ object VoiceText {
     }
 
     /** سؤال پایانی قصه‌ها. */
-    fun speakableStoryQuestion(quiz: StoryQuiz): String = digitsToWords(quiz.prompt)
+    fun speakableStoryQuestion(quiz: StoryQuiz, childName: String = ""): String =
+        digitsToWords(quiz.promptFor(childName))
 
     /** بازخورد درست/غلط با نام کودک. */
     fun speakableFeedback(correct: Boolean, answer: Int, childName: String): String =
-        if (correct) "آفرین ${childName}! جواب درست بود."
-        else "اشکالی نداره ${childName}. با راهنما دوباره تلاش کن، حتماً پیداش می‌کنی."
+        if (correct) "آفرین ${ProgressRules.encouragementName(childName)}! جواب درست بود."
+        else "اشکالی نداره ${ProgressRules.encouragementName(childName)}. با راهنما دوباره تلاش کن، حتماً پیداش می‌کنی."
 
     /** متن راهنمای تنظیمات بر اساس وضعیت موتور گوشی. */
     fun engineHint(status: VoiceStatus, femaleVoice: Boolean): String = when (status) {

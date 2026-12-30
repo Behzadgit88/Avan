@@ -510,6 +510,7 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
                         onHome = { voice.stop(); screen = "home" },
                         voiceOn = voiceOn,
                         voice = voice,
+                        childName = remember(dataVersion) { store.childName },
                     )
 
                     "report" -> {
