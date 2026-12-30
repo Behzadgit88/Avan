@@ -36,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +57,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -83,7 +86,6 @@ fun LevelsScreen(
     var lockedHint by remember { mutableStateOf<Int?>(null) }
 
     Box(Modifier.fillMaxSize()) {
-    ForestBackdrop(tc, Modifier.fillMaxSize())
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -92,6 +94,14 @@ fun LevelsScreen(
         item {
             Column {
                 BackHeader("${topic.emoji} ${topic.trail}", onBack)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AvanMascot(MascotMood.HAPPY, size = 72.dp)
+                    Text(
+                        "آوان کنارت است؛ راه جنگلی را مرحله‌به‌مرحله جلو برو!",
+                        color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
+                }
                 Text(
                     "مرحله‌ی $unlocked از ${MathEngine.LEVELS_PER_TOPIC} باز است • $passedCount مرحله گذرانده‌شده",
                     color = c.muted, fontSize = 14.sp,
@@ -125,7 +135,15 @@ fun LevelsScreen(
                                 ) else Brush.linearGradient(listOf(c.surfaceAlt, c.surfaceAlt.darken(0.08f))),
                             )
                             .glassWash(CircleShape, rememberSheenPhase())
-                            .border(3.dp, if (isUnlocked) c.surface else c.fadedStar, CircleShape)
+                            .border(3.dp, if (isUnlocked) Forest.gold else c.fadedStar, CircleShape)
+                            .semantics {
+                                contentDescription = when {
+                                    !isUnlocked -> "مرحله $n قفل است. اول مرحله‌ی ${n - 1} را تمام کن"
+                                    stars > 0 -> "مرحله $n، $stars ستاره گرفته‌ای"
+                                    else -> "مرحله $n، آماده‌ی بازی"
+                                }
+                                role = Role.Button
+                            }
                             .clickable {
                                 if (isUnlocked) onStart(n) else lockedHint = n
                             },
@@ -150,7 +168,13 @@ fun LevelsScreen(
                             fontWeight = FontWeight.Bold, fontSize = 16.sp,
                         )
                         if (isUnlocked) {
-                            StarsRow(stars, size = 18.dp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                StarsRow(stars, size = 18.dp)
+                                if (stars > 0) Text(" 🌸", fontSize = 15.sp)
+                                if (n == unlocked && stars == 0) {
+                                    AvanMascot(MascotMood.HAPPY, size = 40.dp)
+                                }
+                            }
                         } else {
                             Text(
                                 "اول مرحله‌ی ${n - 1} را تمام کن",
@@ -209,7 +233,15 @@ fun LessonScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BackHeader("مرحله $level • ${topic.title}", onBack)
-        AvanCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AvanMascot(MascotMood.THINKING, size = 76.dp)
+            Text(
+                "آوان اول راه را نشانت می‌دهد، بعد با هم تمرین می‌کنیم.",
+                color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
+        ParchmentCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("آموزش کوتاه", color = tc, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text(lesson.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink)
@@ -300,7 +332,11 @@ fun QuizScreen(
     val tc = if (mode == QuizMode.LEVEL) c.topicColorOf(topic) else c.primary
     val q = questions[index]
     val spokenQuestion = remember(q) { VoiceText.speakableQuestion(q) }
-    val options = remember(q) { MathEngine.makeOptions(q, kotlin.random.Random(q.id.hashCode())) }
+    // ترتیب گزینه‌ها در هر دور تازه به‌هم می‌ریزد تا جای جواب از روی سؤال قابل حدس نباشد.
+    val optionsNonce = remember(questions) { System.nanoTime() }
+    val options = remember(q, optionsNonce) {
+        MathEngine.makeOptions(q, kotlin.random.Random(q.id.hashCode().toLong() xor optionsNonce))
+    }
     val answered = selected != null
     val wasCorrect = selected == q.answer
     // وقتی جواب اول اشتباه بوده و بچه «دوباره امتحان کن» را زده
@@ -322,8 +358,13 @@ fun QuizScreen(
     }
 
     // انیمیشن‌های واکنش: لرزش ملایم برای غلط، جهش کوچک برای درست
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(selected) {
         if (selected == null) return@LaunchedEffect
+        if (reduceMotion) {
+            if (selected != q.answer) wrongFirst.value = true
+            return@LaunchedEffect
+        }
         if (selected == q.answer) {
             if (!wrongFirst.value) {
                 bounce.snapTo(0.86f)
@@ -351,16 +392,17 @@ fun QuizScreen(
             },
             onBack,
             trailing = {
-                TextButton(onClick = { voice?.speak(spokenQuestion, interrupt = true) }) {
+                TextButton(
+                    onClick = { voice?.speak(spokenQuestion, interrupt = true) },
+                    modifier = Modifier.semantics { contentDescription = "خواندن سؤال با صدا" },
+                ) {
                     Text("🔊", fontSize = 24.sp)
                 }
             },
         )
-        LinearProgressIndicator(
-            progress = { (index + 1) / questions.size.toFloat() },
-            modifier = Modifier.fillMaxWidth(),
-            color = tc,
-            trackColor = c.surfaceAlt,
+        ForestProgress(
+            progress = (index + 1) / questions.size.toFloat(),
+            color = Forest.leaf,
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("سؤال ${index + 1} از ${questions.size}", color = c.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -370,7 +412,7 @@ fun QuizScreen(
             }
         }
 
-        AvanCard(Modifier.fillMaxWidth().weight(1f)) {
+        ParchmentCard(Modifier.fillMaxWidth().weight(1f)) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -412,7 +454,9 @@ fun QuizScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         pair.forEach { value ->
                             val isThis = value == selected
-                            val showCorrect = answered && value == q.answer
+                            // جواب درست فقط وقتی نشان داده می‌شود که کودک خودش آن را انتخاب کرده باشد؛
+                            // پیش از «دوباره امتحان کن» و در آزمون، جواب لو نمی‌رود.
+                            val showCorrect = answered && wasCorrect && value == q.answer
                             val showWrongPick = isThis && value != q.answer
                             OptionButton(
                                 value = value,
@@ -448,17 +492,34 @@ fun QuizScreen(
                     val bg = if (wasCorrect) c.correctBg else c.wrongBg
                     val fg = if (wasCorrect) c.correct else c.ink
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bg).padding(12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bg)
+                            .border(2.dp, if (wasCorrect) Forest.gold else Forest.wood.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                            .padding(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        AvanMascot(
+                            mood = if (wasCorrect) MascotMood.CELEBRATE else MascotMood.ENCOURAGE,
+                            size = 84.dp,
+                        )
                         if (wasCorrect) {
                             Text(
                                 "🎉 ${ProgressRules.praise(childName)} +${ProgressRules.COINS_PER_CORRECT} سکه",
                                 color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center,
                             )
+                        } else if (mode == QuizMode.EXAM) {
+                            // در آزمون بازخورد تا پایان عقب می‌افتد تا سنجش واقعی باشد.
+                            Text(
+                                "جوابت ثبت شد ${ProgressRules.encouragementName(childName)}! ادامه بده 💪",
+                                color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            PrimaryButton(
+                                if (index == questions.lastIndex) "پایان آزمون" else "برو سؤال بعد",
+                                Modifier.fillMaxWidth(), color = tc,
+                            ) { onNext() }
                         } else {
                             Text(
-                                "اشکالی نداره ${ProgressRules.encouragementName(childName)}! جواب درست ${q.answer} بود.",
+                                "اشکالی نداره ${ProgressRules.encouragementName(childName)}! با راهنما دوباره امتحان کن.",
                                 color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center,
                             )
                             Spacer(Modifier.height(4.dp))
@@ -508,9 +569,9 @@ private fun OptionButton(
 ) {
     val c = LocalAvanColors.current
     val face = when {
-        isCorrectShown -> c.correct
-        isWrongPick -> c.wrong
-        else -> topicColor
+        isCorrectShown -> Color(0xFF1DB954)
+        isWrongPick -> Color(0xFFE8833A)
+        else -> Forest.leaf
     }
     val content = Color.White
     val phase = rememberSheenPhase()
@@ -521,7 +582,7 @@ private fun OptionButton(
     }
     // عمق گزینه‌ها: گزینه‌ی درستِ نشان‌داده‌شده کمی برجسته‌تر (سایه‌ی بیشتر) و بقیه کم‌عمق‌تر؛ هنگام فشردن هم کمی فرو می‌روند.
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val shape = RoundedCornerShape(15.dp)
+    val shape = RoundedCornerShape(18.dp)
     val depth = when {
         isCorrectShown -> 10.dp
         isWrongPick -> 1.dp
@@ -532,11 +593,23 @@ private fun OptionButton(
         enabled = !answered,
         interactionSource = interaction,
         modifier = modifier
-            .height(62.dp)
+            .height(68.dp)
+            .semantics {
+                contentDescription = when {
+                    isCorrectShown -> "گزینه‌ی $value، درست"
+                    isWrongPick -> "گزینه‌ی $value، انتخاب تو درست نبود"
+                    else -> "گزینه‌ی $value"
+                }
+                role = Role.Button
+            }
             .press3D(interaction, elevation = depth + 2.dp, pressedElevation = 1.dp, shape = shape)
             .background(Brush.verticalGradient(listOf(face.lighten(0.34f), face.lighten(0.08f), face.darken(0.12f))), shape)
             .glassWash(shape, phase)
-            .border(2.dp, Color.White.copy(alpha = 0.5f), shape),
+            .border(
+                if (isCorrectShown) 3.5.dp else 2.5.dp,
+                Brush.verticalGradient(listOf(Forest.gold, Forest.woodDark)),
+                shape,
+            ),
         shape = shape,
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp, disabledElevation = 0.dp),
         colors = ButtonDefaults.buttonColors(
@@ -554,11 +627,17 @@ private fun OptionButton(
 /** کمک‌تصویری مناسب هر سؤال: باغ ضرب برای ضرب، محور اعداد متحرک برای جمع و تفریق‌های کوچک. */
 @Composable
 private fun VisualAid(q: Question, color: Color, ink: Color) {
+    // رنگ فلش‌ها ثابت و آموزشی است: جمع سبز (جلو)، تفریق بنفش (عقب)، ضرب نارنجی طلایی.
+    val aidColor = when (q.topic) {
+        Topic.ADD -> Color(0xFF1E9E57)
+        Topic.SUB -> Color(0xFF6D5BD0)
+        Topic.MUL -> Color(0xFFF08A1C)
+    }
     when {
-        q.topic == Topic.MUL && q.a <= 10 && q.b <= 10 -> GardenPlay(q, color, ink)
+        q.topic == Topic.MUL && q.a <= 10 && q.b <= 10 -> GardenPlay(q, aidColor, ink)
         q.topic == Topic.ADD || q.topic == Topic.SUB -> {
             val span = maxOf(q.a, q.result) - minOf(q.a, q.result)
-            if (q.kind == QuestionKind.DIRECT && q.a <= 100 && span <= 20) NumberLinePlayHolder(q, color, ink)
+            if (q.kind == QuestionKind.DIRECT && q.a <= 100 && span <= 20) NumberLinePlayHolder(q, aidColor, ink)
         }
     }
 }
@@ -599,7 +678,8 @@ private fun GardenPlay(q: Question, color: Color, ink: Color) {
         Text(
             when {
                 shown == 0 -> "با دکمه، دسته‌ها را یکی‌یکی اضافه کن"
-                else -> "$shown دسته × ${q.b} = ${shown * q.b}"
+                else -> "$shown دسته × ${q.b} = ${shown * q.b}" +
+                    if (shown > 1) "  یعنی  " + List(shown) { q.b.toString() }.joinToString(" + ") else ""
             },
             color = c.muted, fontSize = 13.sp,
         )
@@ -609,6 +689,7 @@ private fun GardenPlay(q: Question, color: Color, ink: Color) {
 /** ذرات جشن: چند ستاره/دایره‌ی رنگی که با انیمیشن از مرکز به بیرون می‌پاشند. */
 @Composable
 fun SparkleOverlay(stars: Int, color: Color, modifier: Modifier = Modifier) {
+    if (LocalReduceMotion.current) return
     val t = remember { Animatable(0f) }
     LaunchedEffect(stars) {
         t.snapTo(0f)
@@ -652,12 +733,14 @@ fun ResultScreen(
     onHome: () -> Unit,
 ) {
     val c = LocalAvanColors.current
+    val reduceMotion = LocalReduceMotion.current
     val infinite = rememberInfiniteTransition(label = "trophy")
-    val trophyScale by infinite.animateFloat(
+    val animatedTrophyScale by infinite.animateFloat(
         initialValue = 1f, targetValue = 1.12f,
         animationSpec = infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "trophyScale",
     )
+    val trophyScale = if (reduceMotion) 1f else animatedTrophyScale
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val starScale by animateFloatAsState(
@@ -672,7 +755,19 @@ fun ResultScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(if (passed) "🏆" else "💪", fontSize = 84.sp, modifier = Modifier.scale(trophyScale))
+        Box(contentAlignment = Alignment.Center) {
+            AvanMascot(
+                mood = if (passed || mode == QuizMode.EXAM && ProgressRules.examPassed(ProgressRules.percentOf(correct, total))) {
+                    MascotMood.CELEBRATE
+                } else {
+                    MascotMood.ENCOURAGE
+                },
+                size = 150.dp,
+                modifier = Modifier.scale(trophyScale),
+            )
+            Text(if (passed) "🏆" else "💪", fontSize = 34.sp, modifier = Modifier.align(Alignment.BottomEnd))
+        }
+        if (passed) SparkleOverlay(stars = 12, color = Forest.gold)
         Text(
             if (mode == QuizMode.EXAM) {
                 if (ProgressRules.examPassed(ProgressRules.percentOf(correct, total))) "آفرین ${ProgressRules.encouragementName(childName)}! در آزمون قبول شدی 🎉"
@@ -706,93 +801,5 @@ fun ResultScreen(
         PrimaryButton("دوباره تمرین کن", Modifier.fillMaxWidth()) { onAgain() }
         Spacer(Modifier.height(8.dp))
         SecondaryButton("بازگشت به خانه", Modifier.fillMaxWidth()) { onHome() }
-    }
-}
-
-
-/** جنگل پس‌زمینه‌ی نقشه‌ی مراحل: آسمان روشن، تپه‌ها، درخت‌های سربه‌هم و مسیر پیچ‌در‌پیچ؛ همه وکتور با حرکت آرام. */
-@Composable
-private fun ForestBackdrop(tc: Color, modifier: Modifier = Modifier) {
-    val reduce = LocalReduceMotion.current
-    val t = rememberInfiniteTransition(label = "forest")
-    val sway by t.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(4200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "sway",
-    )
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        drawRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFFBFE9FF), Color(0xFFE8F8EA), Color(0xFFD2F0D9))),
-            size = size,
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.95f), Color(0xFFFFF6C9), Color.Transparent),
-                center = Offset(w * 0.8f, h * 0.07f),
-                radius = w * 0.38f,
-            ),
-            center = Offset(w * 0.8f, h * 0.07f),
-            radius = w * 0.38f,
-        )
-        // تپه‌های دور و نزدیک
-        val farHill = Path().apply {
-            moveTo(0f, h * 0.50f)
-            cubicTo(w * 0.30f, h * 0.40f, w * 0.55f, h * 0.58f, w * 0.78f, h * 0.47f)
-            quadraticBezierTo(w * 0.90f, h * 0.42f, w, h * 0.50f)
-            lineTo(w, h); lineTo(0f, h); close()
-        }
-        drawPath(farHill, Color(0xFF9AD6A8))
-        val nearHill = Path().apply {
-            moveTo(0f, h * 0.64f)
-            cubicTo(w * 0.30f, h * 0.57f, w * 0.55f, h * 0.70f, w * 0.78f, h * 0.60f)
-            quadraticBezierTo(w * 0.90f, h * 0.56f, w, h * 0.63f)
-            lineTo(w, h); lineTo(0f, h); close()
-        }
-        drawPath(nearHill, Color(0xFF6FBF86))
-        // مسیر پیچ‌در‌پیچ جنگل (کرم روشن با خط میانی به رنگ درس)
-        val trail = Path().apply {
-            moveTo(w * 0.16f, h * 0.98f)
-            cubicTo(w * 0.85f, h * 0.86f, w * 0.05f, h * 0.70f, w * 0.70f, h * 0.55f)
-            cubicTo(w * 0.95f, h * 0.46f, w * 0.20f, h * 0.38f, w * 0.50f, h * 0.25f)
-        }
-        drawPath(trail, Color(0xFFF2E3B8).copy(alpha = 0.9f), style = Stroke(width = w * 0.09f))
-        drawPath(trail, tc.copy(alpha = 0.30f), style = Stroke(width = w * 0.016f))
-        // درخت‌ها در دو طرف، با چرخش آرام برگ‌ها
-        val rnd = Random(11)
-        repeat(18) { i ->
-            val left = i % 2 == 0
-            val x = if (left) rnd.nextFloat() * w * 0.2f + 6f else w - (rnd.nextFloat() * w * 0.2f + 6f)
-            val baseY = h * (0.16f + 0.80f * (i / 18f)) + rnd.nextFloat() * 30f
-            val treeH = 48f + rnd.nextFloat() * 36f
-            val tilt = if (reduce) 0f else sway * 2.6f * (if (left) 1f else -1f)
-            drawRoundRect(
-                color = Color(0xFF6B4A2B).copy(alpha = 0.55f),
-                topLeft = Offset(x - 4f, baseY),
-                size = Size(8f, treeH * 0.35f),
-            )
-            for (k in 0 until 3) {
-                val layerW = treeH * (0.62f - k * 0.12f)
-                val cy = baseY - treeH * (0.34f + k * 0.18f)
-                val p = Path().apply {
-                    moveTo(x + tilt * (k + 1), cy - treeH * 0.34f)
-                    lineTo(x - layerW, cy)
-                    lineTo(x + layerW, cy)
-                    close()
-                }
-                drawPath(
-                    p,
-                    (if (k == 0) Color(0xFF3B8F5A) else if (k == 1) Color(0xFF4AA76A) else Color(0xFF62BE7E)).copy(alpha = 0.60f),
-                )
-            }
-        }
-        // ته‌رنگ سبز کف جنگل
-        drawRect(
-            brush = Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0xFF6BBF82).copy(alpha = 0.55f)),
-            topLeft = Offset(0f, h * 0.74f),
-            size = Size(w, h * 0.26f),
-        )
     }
 }

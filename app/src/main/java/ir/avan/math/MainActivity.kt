@@ -102,6 +102,7 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
     var storyPage by remember { mutableIntStateOf(0) }
     var storyPicked by remember { mutableStateOf<Int?>(null) }
     var storyDone by remember { mutableStateOf(false) }
+    var startedOnce by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("") }
     var backupMessage by remember { mutableStateOf("") }
 
@@ -243,7 +244,12 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
                 Lifecycle.Event.ON_STOP -> voice.stop()
                 Lifecycle.Event.ON_START -> {
                     lastBackAt = 0L
-                    screen = Nav.initialScreen(store.hasProfiles)
+                    // فقط شروع سرد به خانه می‌رود؛ برگشت از پس‌زمینه (انتخابگر فایل، تماس،
+                    // خاموش‌روشن شدن صفحه) وضعیت کوئیز و پیام بکاپ را از بین نمی‌برد.
+                    if (!startedOnce) {
+                        startedOnce = true
+                        screen = Nav.initialScreen(store.hasProfiles)
+                    }
                     dataVersion++
                 }
                 else -> {}
@@ -269,43 +275,69 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
     // پشتیبان‌گیری با انتخابگر فایل خود اندروید (بدون مجوز حافظه)
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
-            backupMessage = runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(Backup.export(kv).toByteArray(Charsets.UTF_8))
-                } ?: error("no stream")
-            }.fold(
-                onSuccess = { "پشتیبان با موفقیت ذخیره شد ✅" },
-                onFailure = { "ذخیره‌ی پشتیبان انجام نشد. دوباره امتحان کن." },
-            )
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(Backup.export(kv).toByteArray(Charsets.UTF_8))
+                        } ?: error("no stream")
+                    }.isSuccess
+                }
+                backupMessage = if (ok) "پشتیبان با موفقیت ذخیره شد ✅"
+                else "ذخیره‌ی پشتیبان انجام نشد. دوباره امتحان کن."
+            }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val text = runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-            }.getOrNull()
-            backupMessage = when {
-                text == null -> "خواندن فایل ممکن نشد. دوباره امتحان کن."
-                Backup.import(kv, text) -> {
-                    refresh(); settingsVersion++
-                    "پشتیبان بازگردانی شد ✅ پیشرفت‌ها برگشتند."
+            scope.launch {
+                // خواندن محدود و خارج از ترد اصلی: فایل بزرگ‌تر از سقف، بدون خواندن کامل رد می‌شود.
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val limit = Backup.MAX_BACKUP_CHARS + 1
+                            val buffer = ByteArray(limit)
+                            var total = 0
+                            while (total < limit) {
+                                val read = input.read(buffer, total, limit - total)
+                                if (read < 0) break
+                                total += read
+                            }
+                            if (total >= limit) null else String(buffer, 0, total, Charsets.UTF_8)
+                        }
+                    }.getOrNull()
                 }
-                else -> "این فایل پشتیبان قهرمان ریاضی نبود یا سالم نبود."
+                val imported = text != null && withContext(Dispatchers.IO) { Backup.import(kv, text) }
+                backupMessage = when {
+                    text == null -> "خواندن فایل ممکن نشد یا فایل بیش از حد بزرگ بود. دوباره امتحان کن."
+                    imported -> {
+                        refresh(); settingsVersion++
+                        "پشتیبان بازگردانی شد ✅ پیشرفت‌ها برگشتند."
+                    }
+                    else -> "این فایل پشتیبان قهرمان ریاضی نبود یا سالم نبود."
+                }
             }
         }
     }
 
-    MaterialTheme(colorScheme = colors.toColorScheme()) {
+    MaterialTheme(colorScheme = colors.toColorScheme(), typography = avanTypography()) {
         CompositionLocalProvider(
             LocalLayoutDirection provides LayoutDirection.Rtl,
             LocalAvanColors provides colors,
             LocalReduceMotion provides reduceMotion,
         ) {
+            ProvideSheenPhase {
             Box(Modifier.fillMaxSize()) {
-              val skyTop = if (dark) colors.background else colors.background.lighten(0.45f)
-              val skyBottom = if (dark) colors.surfaceAlt else colors.surfaceAlt.lighten(0.30f)
-              val grass = if (dark) colors.soft else Color(0xFF9AD8A6)
-              GlossyBackdrop(skyTop, skyBottom, grass, colors.primary, Modifier.fillMaxSize())
+              // جنگل جادویی پشت همه‌ی صفحه‌ها؛ گل‌هایش با ستاره‌های کودک بیشتر می‌شوند.
+              val growth = remember(dataVersion) {
+                  (store.totalStars() / ProgressRules.MAX_TOTAL_STARS.toFloat()).coerceIn(0f, 1f)
+              }
+              ForestScene(
+                  growth = growth,
+                  phase = rememberSheenPhase(),
+                  modifier = Modifier.fillMaxSize(),
+                  dark = dark,
+              )
               // لایه‌ی عمق سه‌بعدی: کارت‌ها و دکمه‌ها با حرکت انگشت کمی تیلت می‌گیرند (بدون تغییر در منطق صفحه‌ها)
               Tilt3D(Modifier.fillMaxSize()) {
                 val activeId = remember(dataVersion, screen) { store.activeId }
@@ -579,6 +611,7 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
                     }
                 }
               }
+            }
             }
         }
     }

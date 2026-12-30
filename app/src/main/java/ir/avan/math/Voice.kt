@@ -78,7 +78,7 @@ object VoiceText {
     /** بازخورد درست/غلط با نام کودک. */
     fun speakableFeedback(correct: Boolean, answer: Int, childName: String): String =
         if (correct) "آفرین ${childName}! جواب درست بود."
-        else "اشکالی نداره ${childName}. جواب درست ${number(answer)} بود. دوباره تلاش کن."
+        else "اشکالی نداره ${childName}. با راهنما دوباره تلاش کن، حتماً پیداش می‌کنی."
 
     /** متن راهنمای تنظیمات بر اساس وضعیت موتور گوشی. */
     fun engineHint(status: VoiceStatus, femaleVoice: Boolean): String = when (status) {

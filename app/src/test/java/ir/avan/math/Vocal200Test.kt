@@ -115,7 +115,8 @@ class Vocal200Test {
         assertTrue(ok.contains("جواب درست بود"))
         val no = VoiceText.speakableFeedback(false, 9, "آوا")
         assertTrue(no.contains("دوباره تلاش کن"))
-        assertTrue(no.contains("نه"))
+        // بازخورد صوتی نباید جواب درست را پیش از تلاش دوباره لو بدهد
+        assertFalse(no.contains("نه"))
         assertFalse(no.any { it.isDigit() })
     }
 
@@ -171,7 +172,7 @@ class Vocal200Test {
 
         store.recordExercise(Topic.ADD, 1, 5, 5)
         assertEquals(2, store.unlockedLevel(Topic.ADD))
-        assertEquals(2, kv.getInt("unlocked_ADD", 1))
+        assertEquals(2, kv.getInt("p1/unlocked_ADD", 1))
 
         // شبیه‌سازی پاک شدن ستاره‌ها: قفل نباید برگردد
         kv.putInt("p1/stars_ADD_1", 0)
@@ -194,7 +195,7 @@ class Vocal200Test {
         store.createProfile("آوا")
         for (l in 1..45) store.recordExercise(Topic.MUL, l, 5, 5)
         assertEquals(46, store.unlockedLevel(Topic.MUL))
-        assertEquals(46, kv.getInt("unlocked_MUL", 1))
+        assertEquals(46, kv.getInt("p1/unlocked_MUL", 1))
     }
 
     @Test

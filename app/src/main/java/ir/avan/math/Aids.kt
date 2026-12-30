@@ -40,8 +40,8 @@ fun NumberLineAid(question: Question, color: Color, ink: Color, modifier: Modifi
         else -> 10
     }
     val textMeasurer = rememberTextMeasurer()
-    val tickStyle = TextStyle(color = ink, fontSize = 11.sp)
-    val jumpStyle = TextStyle(color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    val tickStyle = TextStyle(color = ink, fontSize = 11.sp, fontFamily = VazirmatnFamily)
+    val jumpStyle = TextStyle(color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = VazirmatnFamily)
 
     Canvas(modifier.fillMaxWidth().height(124.dp)) {
         val w = size.width
@@ -51,7 +51,7 @@ fun NumberLineAid(question: Question, color: Color, ink: Color, modifier: Modifi
         val usable = (w - sidePad * 2).coerceAtLeast(1f)
         fun xOf(v: Int) = sidePad + usable * ((v - minV).toFloat() / span)
 
-        val axisColor = Color(0xFFB9C6DD)
+        val axisColor = Color(0xFF8A5A33)
         drawLine(
             axisColor,
             Offset(sidePad - 8.dp.toPx(), axisY),
@@ -116,7 +116,16 @@ fun NumberLineAid(question: Question, color: Color, ink: Color, modifier: Modifi
             drawCircle(color, radius = 11.dp.toPx(), center = Offset(x0, axisY), style = Stroke(2.5.dp.toPx()))
         }
 
-        // نقطه‌ی شروع و نقطه‌ی پایان
+        // مقصد درخشان طلایی + نقطه‌ی شروع و پایان
+        drawCircle(
+            brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(Forest.gold.copy(alpha = 0.65f), Color.Transparent),
+                center = Offset(x1, axisY),
+                radius = 24.dp.toPx(),
+            ),
+            radius = 24.dp.toPx(),
+            center = Offset(x1, axisY),
+        )
         drawCircle(color, radius = 5.dp.toPx(), center = Offset(x0, axisY))
         drawCircle(Color.White, radius = 6.5.dp.toPx(), center = Offset(x1, axisY))
         drawCircle(color, radius = 6.5.dp.toPx(), center = Offset(x1, axisY), style = Stroke(2.5.dp.toPx()))
@@ -145,7 +154,7 @@ fun MulGroupsAid(question: Question, color: Color, modifier: Modifier = Modifier
         for (g in 0 until groups) {
             val top = g * (rowH + gap)
             drawRoundRect(
-                color = color.copy(alpha = 0.13f),
+                color = Color(0xFF8A5A33).copy(alpha = 0.28f),
                 topLeft = Offset(startX - boxPad, top),
                 size = Size(totalW + boxPad * 2, rowH),
                 cornerRadius = CornerRadius(8.dp.toPx()),

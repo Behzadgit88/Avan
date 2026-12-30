@@ -313,3 +313,10 @@ val ArtKind.label: String
 
 /** گزینه‌های سؤال هر قصه به‌صورت رشته‌ی مرتب‌شده (برای دکمه‌ها). */
 fun StoryQuiz.optionLabels(): List<String> = options.map { it.toString() }
+
+/**
+ * گزینه‌های سؤال قصه با ترتیب تصادفی برای نمایش؛ در داده‌ی قصه‌ها جواب درست همیشه
+ * گزینه‌ی اول است و نباید همان ترتیب به کودک نشان داده شود.
+ */
+fun StoryQuiz.shuffledOptions(random: kotlin.random.Random = kotlin.random.Random.Default): List<Int> =
+    options.shuffled(random)

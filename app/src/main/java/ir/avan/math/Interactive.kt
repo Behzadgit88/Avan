@@ -64,8 +64,9 @@ fun GardenArray(
             val reveal = (progress - g).coerceIn(0f, 1f)
             if (reveal <= 0f) continue
             val top = g * (rowH + gap)
+            // ردیف خاک باغ با لبه‌ی چوبی
             drawRoundRect(
-                color = color.copy(alpha = 0.12f * reveal),
+                color = Color(0xFF8A5A33).copy(alpha = 0.30f * reveal),
                 topLeft = Offset(startX - 6.dp.toPx(), top),
                 size = Size(totalW + 12.dp.toPx(), rowH),
                 cornerRadius = CornerRadius(10.dp.toPx()),
@@ -125,8 +126,8 @@ fun NumberLinePlay(
         else -> 10
     }
     val textMeasurer = rememberTextMeasurer()
-    val tickStyle = TextStyle(color = ink, fontSize = 11.sp)
-    val markerStyle = TextStyle(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    val tickStyle = TextStyle(color = ink, fontSize = 11.sp, fontFamily = VazirmatnFamily)
+    val markerStyle = TextStyle(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = VazirmatnFamily)
     val animatedPos by animateFloatAsState(position.toFloat(), tween(260), label = "markerPos")
 
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -138,7 +139,7 @@ fun NumberLinePlay(
             val usable = (w - sidePad * 2).coerceAtLeast(1f)
             fun xOf(v: Float) = sidePad + usable * ((v - minV) / span)
 
-            val axisColor = Color(0xFFB9C6DD)
+            val axisColor = Color(0xFF8A5A33)
             drawLine(
                 axisColor, Offset(sidePad - 6.dp.toPx(), axisY), Offset(w - sidePad + 6.dp.toPx(), axisY),
                 strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
@@ -168,7 +169,18 @@ fun NumberLinePlay(
                 arrowHead(color, x0, x1, topY, axisY - 4.dp.toPx())
             }
 
-            // جای شروع (نقطه‌ی توخالی) و جای نشانگر (شیرجه‌ی رنگی)
+            // مقصد با هاله‌ی طلایی درخشان مشخص است
+            drawCircle(
+                brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                    listOf(Forest.gold.copy(alpha = 0.55f), Color.Transparent),
+                    center = Offset(xOf(target.toFloat()), axisY),
+                    radius = 22.dp.toPx(),
+                ),
+                radius = 22.dp.toPx(),
+                center = Offset(xOf(target.toFloat()), axisY),
+            )
+            drawCircle(Forest.goldDeep, radius = 5.dp.toPx(), center = Offset(xOf(target.toFloat()), axisY))
+            // جای شروع و جای نشانگر
             drawCircle(color, radius = 4.dp.toPx(), center = Offset(xOf(start.toFloat()), axisY))
             val mx = xOf(animatedPos)
             val my = axisY

@@ -53,6 +53,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -81,35 +86,16 @@ fun AvanCard(
             .depthLayer(elev, shape)
             .background(Brush.verticalGradient(listOf(base.lighten(if (c.isDark) 0.06f else 0.0f), base, base.copy(alpha = 0.94f).compositeOver(c.surfaceAlt))), shape)
             .glassWash(shape, phase, if (c.isDark) Color.White.copy(alpha = 0.22f) else Color.White)
-            .then(if (c.isDark) Modifier else Modifier.border(1.5.dp, Color.White.copy(alpha = 0.75f), shape)),
+            // قاب چوبی با لبه‌ی طلایی، مثل تابلوهای جنگل
+            .border(2.5.dp, Brush.verticalGradient(listOf(Forest.woodLight, Forest.woodDark)), shape),
         content = content,
     )
 }
 
-/** نوار بالای صفحه‌ها با دکمه‌ی بازگشت. */
+/** نوار عنوان چوبی بالای صفحه‌ها با دکمه‌ی بازگشت. */
 @Composable
 fun BackHeader(title: String, onBack: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit = {}) {
-    val c = LocalAvanColors.current
-    Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت", tint = c.ink)
-            }
-        } else {
-            Spacer(Modifier.size(8.dp))
-        }
-        Text(
-            title,
-            modifier = Modifier.weight(1f),
-            fontSize = 20.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = c.ink,
-        )
-        trailing()
-    }
+    WoodenTitleBar(title = title, onBack = onBack, trailing = trailing)
 }
 
 /** دکمه‌ی اصلی بزرگ با گرادیان شاد، سایه‌ی عمق و افکت فشردن (کمی پایین می‌رود). */
@@ -130,7 +116,7 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, color: Color? = n
             .press3D(interaction, elevation = 8.dp, pressedElevation = 1.dp, shape = shape)
             .background(brush, shape)
             .glassWash(shape, phase)
-            .then(Modifier.border(2.dp, Color.White.copy(alpha = 0.55f), shape)),
+            .then(Modifier.border(2.5.dp, Brush.verticalGradient(listOf(Forest.gold, Forest.woodDark)), shape)),
         shape = shape,
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
@@ -163,7 +149,7 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolea
             .glassWash(shape, phase)
             .graphicsLayer { scaleX = scale; scaleY = scale },
         shape = shape,
-        border = androidx.compose.foundation.BorderStroke(2.dp, c.primary.copy(alpha = 0.55f)),
+        border = androidx.compose.foundation.BorderStroke(2.5.dp, Forest.wood.copy(alpha = 0.8f)),
     ) {
         Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink)
     }
@@ -173,7 +159,10 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolea
 @Composable
 fun StarsRow(stars: Int, size: Dp = 22.dp, max: Int = 3, modifier: Modifier = Modifier) {
     val c = LocalAvanColors.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.semantics { contentDescription = "$stars ستاره از $max ستاره" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         for (i in 1..max) {
             Icon(
                 Icons.Filled.Star,
@@ -199,7 +188,12 @@ fun AvatarPicker(selected: String, onSelect: (String) -> Unit) {
                             .size(46.dp)
                             .clip(CircleShape)
                             .background(if (isSel) c.soft else c.surfaceAlt)
-                            .border(2.dp, if (isSel) c.primary else Color.Transparent, CircleShape)
+                            .border(2.dp, if (isSel) Forest.gold else Color.Transparent, CircleShape)
+                            .semantics {
+                                contentDescription = "شکلک $a"
+                                role = Role.RadioButton
+                                this.selected = isSel
+                            }
                             .clickable { onSelect(a) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -259,19 +253,10 @@ fun ProfileDialog(
     )
 }
 
-/** نوار پیشرفت ساده. */
+/** نوار پیشرفت جنگلی با شیار چوبی و پرشدگی درخشان. */
 @Composable
 fun SimpleProgress(progress: Float, color: Color, modifier: Modifier = Modifier) {
-    val c = LocalAvanColors.current
-    Box(modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(6.dp)).background(c.surfaceAlt)) {
-        Box(
-            Modifier
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .height(10.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(color),
-        )
-    }
+    ForestProgress(progress = progress, color = color, modifier = modifier)
 }
 
 /** دکمه/ردیف ویژگی‌ها در خانه: شکلک + عنوان + زیرنویس. */
@@ -293,8 +278,16 @@ fun FeatureRow(
         modifier
             .fillMaxWidth()
             .press3D(interaction, elevation = 6.dp, pressedElevation = 1.dp, shape = shape, parallax = 0.8f)
+            .semantics {
+                contentDescription = "$title. $subtitle"
+                role = Role.Button
+            }
             .clickable(interactionSource = interaction, indication = null, enabled = enabled) { onClick() }
-            .background(c.surface, shape)
+            .background(
+                Brush.verticalGradient(listOf(c.surface.lighten(0.04f), c.surface, c.surfaceAlt.copy(alpha = 0.55f))),
+                shape,
+            )
+            .border(2.dp, Brush.verticalGradient(listOf(Forest.woodLight, Forest.woodDark)), shape)
             .graphicsLayer { scaleX = scale; scaleY = scale },
     ) {
         Row(
@@ -302,7 +295,9 @@ fun FeatureRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(46.dp).clip(CircleShape).background(accent.copy(alpha = if (enabled) 0.18f else 0.08f)),
+                Modifier.size(46.dp).clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(accent.lighten(0.25f), accent.copy(alpha = if (enabled) 0.55f else 0.25f))))
+                    .border(1.5.dp, Forest.gold.copy(alpha = 0.7f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(emoji, fontSize = 24.sp)
