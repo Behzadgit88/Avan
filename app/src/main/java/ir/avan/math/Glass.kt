@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -89,7 +90,7 @@ fun Modifier.glassWash(shape: Shape, phase: Float = 0f, tint: Color = Color.Whit
 /** کمکی: برش محتوا به شکل دلخواه برای ترسیم داخلش (بدون وابستگی به نسخه‌ی خاص Compose). */
 private inline fun androidx.compose.ui.graphics.drawscope.DrawScope.clipPathCompat(
     shape: Shape,
-    block: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit,
+    crossinline block: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit,
 ) {
     val path = Path()
     val outline = shape.createOutline(size, layoutDirection, this)
