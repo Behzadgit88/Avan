@@ -1,6 +1,7 @@
 package ir.avan.math
 
 import android.content.Context
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -12,6 +13,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.Box
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,9 +79,14 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
     val colors = remember(themePalette, dark) { avanColors(themePalette, dark) }
     val soundOn = remember(settingsVersion) { store.soundEnabled }
     val timedOn = remember(settingsVersion) { store.timedMode }
+    val voiceOn = remember(settingsVersion) { store.voiceEnabled }
+    val reduceMotion = remember(settingsVersion) { store.reduceMotion }
+    // دستیار صوتی آفلاین (TextToSpeech خود اندروید) + وضعیتش برای نمایش در تنظیمات
+    val voice = remember(context) { VoiceSpeaker(context) }
+    var lastBackAt by remember { mutableLongStateOf(0L) }
 
     // ---------------- ناوبری
-    var screen by remember { mutableStateOf(if (store.hasProfiles) "profiles" else "welcome") }
+    var screen by remember { mutableStateOf(Nav.initialScreen(store.hasProfiles)) }
     var topic by remember { mutableStateOf(Topic.ADD) }
     var level by remember { mutableIntStateOf(1) }
     var mode by remember { mutableStateOf(QuizMode.LEVEL) }
@@ -204,6 +218,44 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
         }
     }
 
+    // دکمه‌ی Back اندروید: بازگشت به صفحه‌ی والد؛ خروج فقط با دو بار Back در خانه
+    BackHandler {
+        if (Nav.isExitGuarded(screen)) {
+            val now = System.currentTimeMillis()
+            if (Nav.isExitConfirmed(lastBackAt, now)) {
+                (context as? android.app.Activity)?.finish()
+            } else {
+                lastBackAt = now
+                voice.stop()
+                Toast.makeText(context, Nav.EXIT_HINT, Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            voice.stop()
+            screen = Nav.parentOf(screen, mode)
+        }
+    }
+
+    // چرخه‌ی عمر: خروج موتور صدا را آزاد می‌کند؛ برگشت از پس‌زمینه دوباره از «خانه» شروع می‌شود
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, store) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> voice.stop()
+                Lifecycle.Event.ON_START -> {
+                    lastBackAt = 0L
+                    screen = Nav.initialScreen(store.hasProfiles)
+                    dataVersion++
+                }
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            voice.shutdown()
+        }
+    }
+
     // زمان‌سنج آرام حالت زمان‌دار
     LaunchedEffect(screen, timedActive) {
         if (screen == "quiz" && timedActive) {
@@ -247,8 +299,13 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
         CompositionLocalProvider(
             LocalLayoutDirection provides LayoutDirection.Rtl,
             LocalAvanColors provides colors,
+            LocalReduceMotion provides reduceMotion,
         ) {
-            Surface(Modifier.fillMaxSize(), color = colors.background) {
+            Box(Modifier.fillMaxSize()) {
+              val skyTop = if (dark) colors.background else colors.background.lighten(0.45f)
+              val skyBottom = if (dark) colors.surfaceAlt else colors.surfaceAlt.lighten(0.30f)
+              val grass = if (dark) colors.soft else Color(0xFF9AD8A6)
+              GlossyBackdrop(skyTop, skyBottom, grass, colors.primary, Modifier.fillMaxSize())
               // لایه‌ی عمق سه‌بعدی: کارت‌ها و دکمه‌ها با حرکت انگشت کمی تیلت می‌گیرند (بدون تغییر در منطق صفحه‌ها)
               Tilt3D(Modifier.fillMaxSize()) {
                 val activeId = remember(dataVersion, screen) { store.activeId }
@@ -346,12 +403,11 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
                                 },
                                 onNext = { onNext() },
                                 onBack = {
-                                    screen = when (mode) {
-                                        QuizMode.LEVEL -> "levels"
-                                        QuizMode.WRONG -> "home"
-                                        else -> "home"
-                                    }
+                                    voice.stop()
+                                    screen = Nav.parentOf("quiz", mode)
                                 },
+                                voiceOn = voiceOn,
+                                voice = voice,
                             )
                         }
                     }
@@ -418,8 +474,10 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
                             }
                         },
                         onRetry = { storyPicked = null },
-                        onBack = { screen = "stories" },
-                        onHome = { screen = "home" },
+                        onBack = { voice.stop(); screen = "stories" },
+                        onHome = { voice.stop(); screen = "home" },
+                        voiceOn = voiceOn,
+                        voice = voice,
                     )
 
                     "report" -> {
@@ -459,12 +517,22 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
                         palette = themePalette,
                         soundOn = soundOn,
                         timedOn = timedOn,
+                        voiceOn = voiceOn,
+                        voiceStatus = voice.status,
+                        voiceFemale = voice.femaleVoice,
+                        reduceMotion = reduceMotion,
                         versionName = BuildConfig.VERSION_NAME,
                         updateStatus = updateStatus,
                         onMode = { store.saveThemeMode(it); settingsVersion++ },
                         onPalette = { store.saveThemePalette(it); settingsVersion++ },
                         onSound = { store.saveSoundEnabled(it); settingsVersion++ },
                         onTimed = { store.saveTimedMode(it); settingsVersion++ },
+                        onVoice = {
+                            store.saveVoiceEnabled(it)
+                            if (!it) voice.stop()
+                            settingsVersion++
+                        },
+                        onMotion = { store.saveReduceMotion(it); settingsVersion++ },
                         onProfiles = { screen = "profiles" },
                         onExport = {
                             backupMessage = ""

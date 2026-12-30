@@ -606,7 +606,17 @@ class ProgressStore(private val kv: KeyValueStore) {
     fun unlockedLevel(topic: Topic): Int {
         var unlocked = 1
         while (unlocked < MathEngine.LEVELS_PER_TOPIC && ProgressRules.isPassed(stars(topic, unlocked))) unlocked++
-        return unlocked
+        // کلید صریح بازشده‌ها (رفع باگ نسخه‌ی 2.0.2): حتی اگر ستاره‌ها بعداً پاک یا کم شوند،
+        // مرحله‌ی بازشده دیگر قفل نمی‌شود؛ بیشترین مقدار بین پیوسته و ذخیره‌شده انتخاب می‌شود.
+        val stored = kv.getInt(KEY_UNLOCKED_PREFIX + topic.name, 1)
+        return maxOf(unlocked, stored).coerceIn(1, MathEngine.LEVELS_PER_TOPIC)
+    }
+
+    /** ثبت باز شدن مرحله‌های بعدی؛ بلافاصله در حافظه‌ی گوشی ذخیره می‌شود (commit همگام). */
+    fun persistUnlocked(topic: Topic, level: Int) {
+        val next = (level + 1).coerceAtMost(MathEngine.LEVELS_PER_TOPIC)
+        val current = kv.getInt(KEY_UNLOCKED_PREFIX + topic.name, 1)
+        if (next > current) kv.putInt(KEY_UNLOCKED_PREFIX + topic.name, next)
     }
 
     fun unlockedMap(): Map<Topic, Int> = Topic.entries.associateWith { unlockedLevel(it) }
@@ -630,6 +640,7 @@ class ProgressStore(private val kv: KeyValueStore) {
         kv.putInt("${prefix}stars_${topic.name}_$level", ProgressRules.bestStars(stars(topic, level), earned))
         kv.putInt("${prefix}best_${topic.name}_$level", maxOf(bestCorrect(topic, level), c))
         kv.putInt("${prefix}attempts_${topic.name}_$level", attempts(topic, level) + 1)
+        if (ProgressRules.isPassed(stars(topic, level))) persistUnlocked(topic, level)
         addCoins(ProgressRules.coinsFor(c))
         kv.putInt("${prefix}completed", completed + 1)
         return earned
@@ -716,6 +727,14 @@ class ProgressStore(private val kv: KeyValueStore) {
 
     // ------------------------------------------------------------ تنظیمات (عمومی برای همه‌ی پروفایل‌ها)
 
+    /** دستیار صوتی (خواندن سؤال‌ها با صدای دخترانه) روشن است؟ پیش‌فرض: بله */
+    val voiceEnabled: Boolean get() = kv.getInt(KEY_VOICE, 1) == 1
+    fun saveVoiceEnabled(on: Boolean) = kv.putInt(KEY_VOICE, if (on) 1 else 0)
+
+    /** کاهش انیمیشن‌ها (درخشش و ذرات متحرک) برای گوشی‌های ضعیف‌تر یا آرامش بیشتر. پیش‌فرض: خاموش */
+    val reduceMotion: Boolean get() = kv.getInt(KEY_MOTION, 0) == 1
+    fun saveReduceMotion(on: Boolean) = kv.putInt(KEY_MOTION, if (on) 1 else 0)
+
     /** صدای تشویق روشن است؟ پیش‌فرض: بله */
     val soundEnabled: Boolean get() = kv.getInt(KEY_SOUND, 1) == 1
     fun saveSoundEnabled(on: Boolean) = kv.putInt(KEY_SOUND, if (on) 1 else 0)
@@ -763,6 +782,9 @@ class ProgressStore(private val kv: KeyValueStore) {
     companion object {
         const val KEY_SOUND = "sound_on"
         const val KEY_TIMED = "timed_mode"
+        const val KEY_VOICE = "voice_on"
+        const val KEY_MOTION = "reduce_motion"
+        const val KEY_UNLOCKED_PREFIX = "unlocked_"
         const val KEY_PROFILES_KEY = "profiles"
         const val KEY_ACTIVE = "active"
         const val KEY_THEME_MODE = "theme_mode"

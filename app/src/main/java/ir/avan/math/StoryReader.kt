@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,6 +38,8 @@ fun StoryReaderScreen(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     onHome: () -> Unit,
+    voiceOn: Boolean = false,
+    voice: VoiceSpeaker? = null,
 ) {
     val c = LocalAvanColors.current
     val accent = c.topicColorOf(story.quiz.topic)
@@ -59,7 +62,18 @@ fun StoryReaderScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        BackHeader(story.title, onBack)
+        // متن خواندنی این صفحه برای دستیار صوتی
+        val spokenPage = if (page < totalPages) VoiceText.digitsToWords(story.pages[page].text)
+            else VoiceText.speakableStoryQuestion(story.quiz)
+        LaunchedEffect(page, voiceOn) {
+            if (voiceOn && voice != null) voice.speak(spokenPage) else voice?.stop()
+        }
+        BackHeader(
+            story.title, onBack,
+            trailing = {
+                TextButton(onClick = { voice?.speak(spokenPage, interrupt = true) }) { Text("🔊", fontSize = 24.sp) }
+            },
+        )
 
         if (page < totalPages) {
             val p = story.pages[page]
@@ -83,7 +97,7 @@ fun StoryReaderScreen(
 
             AvanCard(Modifier.fillMaxWidth(), color = c.cream) {
                 Text(
-                    p.text,
+                    Bidi.fixMath(p.text),
                     Modifier.padding(18.dp),
                     fontSize = 19.sp, lineHeight = 34.sp, color = c.ink,
                 )
@@ -106,7 +120,7 @@ fun StoryReaderScreen(
                 Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("سؤال پایان قصه", color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(Modifier.height(4.dp))
-                    Text(quiz.prompt, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink, textAlign = TextAlign.Center)
+                    Text(Bidi.fixMath(quiz.prompt), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
                     StoryArt(quizArt, accent)
                 }
@@ -156,7 +170,7 @@ fun StoryReaderScreen(
                             color = c.correct, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text(quiz.explanation, color = c.ink, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 26.sp)
+                        Text(Bidi.fixMath(quiz.explanation), color = c.ink, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 26.sp)
                         Spacer(Modifier.height(4.dp))
                         Text("جایزه‌ی قصه: ${ProgressRules.STORY_REWARD_COINS} سکه 🪙", color = c.primary, fontSize = 13.sp)
                     }
@@ -165,7 +179,7 @@ fun StoryReaderScreen(
                     Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("اشکالی نداره! یک بار دیگه امتحان کن 💪", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text("💡 ${quiz.explanation.substringBefore("=").ifBlank { "با دقت عددهای قصه را نگاه کن." }}", color = c.ink, fontSize = 13.sp, textAlign = TextAlign.Center)
+                        Text("💡 ${Bidi.fixMath(quiz.explanation.substringBefore("=").trim()).ifBlank { "با دقت عددهای قصه را نگاه کن." }}", color = c.ink, fontSize = 13.sp, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(6.dp))
                         SecondaryButton("دوباره امتحان کن", Modifier.fillMaxWidth()) { onRetry() }
                     }

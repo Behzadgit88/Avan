@@ -169,16 +169,16 @@ fun resolveDark(mode: ThemeMode): Boolean = when (mode) {
 class SharedPrefsStore(private val prefs: SharedPreferences) : KeyValueStore {
     override fun getInt(key: String, default: Int): Int = prefs.getInt(key, default)
     override fun putInt(key: String, value: Int) {
-        prefs.edit().putInt(key, value).apply()
+        prefs.edit().putInt(key, value).commit()
     }
 
     override fun getString(key: String, default: String?): String? = prefs.getString(key, default)
     override fun putString(key: String, value: String) {
-        prefs.edit().putString(key, value).apply()
+        prefs.edit().putString(key, value).commit()
     }
 
     override fun remove(key: String) {
-        prefs.edit().remove(key).apply()
+        prefs.edit().remove(key).commit()
     }
 
     override fun all(): Map<String, Any?> = prefs.all

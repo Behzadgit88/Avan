@@ -474,12 +474,18 @@ fun SettingsScreen(
     palette: ThemePalette,
     soundOn: Boolean,
     timedOn: Boolean,
+    voiceOn: Boolean = true,
+    voiceStatus: VoiceStatus = VoiceStatus.LOADING,
+    voiceFemale: Boolean = false,
+    reduceMotion: Boolean = false,
     versionName: String,
     updateStatus: String,
     onMode: (ThemeMode) -> Unit,
     onPalette: (ThemePalette) -> Unit,
     onSound: (Boolean) -> Unit,
     onTimed: (Boolean) -> Unit,
+    onVoice: (Boolean) -> Unit = {},
+    onMotion: (Boolean) -> Unit = {},
     onProfiles: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
@@ -553,6 +559,9 @@ fun SettingsScreen(
         Text("صدا و تمرین 🎧", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
         AvanCard(Modifier.fillMaxWidth(), elevation = 1) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SettingToggle("دستیار صوتی (صدای دخترانه)", "سؤال‌ها، مسئله‌های داستانی و قصه‌ها خودکار خوانده می‌شوند؛ دکمه‌ی 🔊 برای تکرار صدا هم در هر صفحه هست.", voiceOn, onVoice)
+                Text(VoiceText.engineHint(voiceStatus, voiceFemale), color = c.muted, fontSize = 12.sp)
+                SettingToggle("کاهش انیمیشن‌ها", "درخشش‌ها و ذرات متحرک کمتر می‌شوند تا برنامه آرام‌تر و سبک‌تر باشد.", reduceMotion, onMotion)
                 SettingToggle("صدای تشویق و بازخورد", "اگر گوشی بی‌صدا باشد، فقط لرزش انجام می‌شود.", soundOn, onSound)
                 SettingToggle("حالت زمان‌دار (اختیاری)", "فقط در مرحله‌هایی که قبلاً تمرین کرده‌ای، زمان‌سنج آرام نشان داده می‌شود و سرعت امتیاز دارد. هیچ اجباری نیست.", timedOn, onTimed)
             }

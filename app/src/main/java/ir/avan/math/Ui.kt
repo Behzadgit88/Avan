@@ -40,6 +40,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
+import kotlinx.coroutines.launch
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
@@ -69,8 +74,14 @@ fun AvanCard(
         2 -> 6.dp
         else -> 10.dp
     }
+    val phase = rememberSheenPhase()
+    val base = color ?: c.surface
     Column(
-        modifier.depthLayer(elev, shape).background(color ?: c.surface, shape),
+        modifier
+            .depthLayer(elev, shape)
+            .background(Brush.verticalGradient(listOf(base.lighten(if (c.isDark) 0.06f else 0.0f), base, base.copy(alpha = 0.94f).compositeOver(c.surfaceAlt))), shape)
+            .glassWash(shape, phase, if (c.isDark) Color.White.copy(alpha = 0.22f) else Color.White)
+            .then(if (c.isDark) Modifier else Modifier.border(1.5.dp, Color.White.copy(alpha = 0.75f), shape)),
         content = content,
     )
 }
@@ -108,19 +119,18 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, color: Color? = n
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
     val base = color ?: c.primary
-    val brush = if (enabled) {
-        Brush.horizontalGradient(listOf(base.lighten(0.18f), base))
-    } else {
-        Brush.horizontalGradient(listOf(base.copy(alpha = 0.45f), base.copy(alpha = 0.45f)))
-    }
+    val brush = vividBrush(base, enabled)
+    val phase = rememberSheenPhase()
     Button(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interaction,
         modifier = modifier
             .height(54.dp)
-            .press3D(interaction, elevation = 6.dp, pressedElevation = 1.dp, shape = shape)
-            .background(brush, shape),
+            .press3D(interaction, elevation = 8.dp, pressedElevation = 1.dp, shape = shape)
+            .background(brush, shape)
+            .glassWash(shape, phase)
+            .then(Modifier.border(2.dp, Color.White.copy(alpha = 0.55f), shape)),
         shape = shape,
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
@@ -140,12 +150,20 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolea
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
     val scale = rememberPressScale(interaction)
+    val phase = rememberSheenPhase()
+    val face = if (c.isDark) c.surfaceAlt.lighten(0.08f) else c.surface
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interaction,
-        modifier = modifier.height(54.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+        modifier = modifier
+            .height(54.dp)
+            .press3D(interaction, elevation = 5.dp, pressedElevation = 1.dp, shape = shape)
+            .background(vividBrush(face, enabled), shape)
+            .glassWash(shape, phase)
+            .graphicsLayer { scaleX = scale; scaleY = scale },
         shape = shape,
+        border = androidx.compose.foundation.BorderStroke(2.dp, c.primary.copy(alpha = 0.55f)),
     ) {
         Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink)
     }

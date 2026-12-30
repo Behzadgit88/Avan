@@ -7,8 +7,8 @@ plugins {
 }
 
 // نسخه را می‌توان هنگام ساخت (مثلاً از روی تگ v2.1.0 در GitHub Actions) با متغیرهای محیطی تعیین کرد.
-val appVersionName: String = System.getenv("AVAN_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "2.0.0"
-val appVersionCode: Int = System.getenv("AVAN_VERSION_CODE")?.toIntOrNull() ?: 2
+val appVersionName: String = System.getenv("AVAN_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "2.0.2"
+val appVersionCode: Int = System.getenv("AVAN_VERSION_CODE")?.toIntOrNull() ?: 20002
 
 val releaseKeystore: File? = System.getenv("ANDROID_KEYSTORE_PATH")
     ?.takeIf { it.isNotBlank() }
@@ -19,6 +19,7 @@ val hasReleaseKeystore = releaseKeystore != null
 android {
     namespace = "ir.avan.math"
     compileSdk = 35
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "ir.avan.math"
