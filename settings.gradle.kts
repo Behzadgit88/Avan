@@ -14,3 +14,19 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Avan"
 include(":app")
+
+// تشخیص موقت CI (از ابتدای ساخت ثبت می‌شود تا خطای زودهنگام هم دیده شود):
+// نتیجه‌ی ساخت به صورت annotation در GitHub Actions چاپ می‌شود.
+gradle.buildFinished {
+    val failure = it.failure
+    if (failure != null) {
+        val chain = generateSequence(failure as Throwable?) { t -> t.cause }
+            .joinToString(" <- ") { t -> "${t.javaClass.name}: ${t.message}" }
+            .replace("%", "%25").replace("\r", " ").replace("\n", " | ")
+            .take(1800)
+        println("::error::SETTINGS_BUILD_FAILURE $chain")
+    } else {
+        println("::notice::SETTINGS_BUILD_OK")
+    }
+}
+println("::notice::SETTINGS_EVALUATED")
