@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Avan"
 include(":app")
+
+println("::error::SETTINGS_MARKER_V3")
