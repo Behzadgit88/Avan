@@ -70,7 +70,7 @@ data class Question(
 
 /** متن مسئله‌های کلامی (با رقم‌های انگلیسی). */
 object WordProblems {
-    val names = listOf("آوان", "سارا", "علی", "نیلوفر", "رضا", "مریم", "امیر", "زهرا", "حسین", "فاطمه")
+    val names = listOf("دارا", "سارا", "علی", "نیلوفر", "رضا", "مریم", "امیر", "زهرا", "حسین", "فاطمه")
     private val objects = listOf("مداد", "سیب", "بادکنک", "شکلات", "توپ", "کتاب", "گل")
 
     fun templateCount(topic: Topic): Int = 2
@@ -411,7 +411,11 @@ object Hints {
 
     /** با توجه به نوع سؤال (جای خالی) راهنما را دقیق‌تر می‌کند. */
     fun detailed(q: Question): String = when (q.kind) {
-        QuestionKind.MISSING -> "جای خالی همان عددی است که با ${q.a} و ${q.result} جمع می‌شود. ${forQuestion(q)}"
+                QuestionKind.MISSING -> when (q.topic) {
+            Topic.ADD -> "از ${q.a} تا ${q.result} چند قدم جلو می‌رویم؟ همان عدد جای خالی است."
+            Topic.SUB -> "از ${q.a} تا ${q.result} چند قدم عقب می‌آییم؟ همان عدد جای خالی است."
+            Topic.MUL -> "${q.a} گروه چندتایی می‌شود ${q.result}؟ با شمردن دسته‌ها پیدایش کن."
+        }
         QuestionKind.WORD -> "اول عددهای مسئله را پیدا کن: ${q.a} و ${q.b}. بعد ببین جمع لازم است، تفریق یا ضرب. ${forQuestion(q)}"
         QuestionKind.DIRECT -> forQuestion(q)
     }
@@ -514,6 +518,22 @@ interface KeyValueStore {
     fun putString(key: String, value: String)
     fun remove(key: String)
     fun all(): Map<String, Any?>
+
+    /**
+     * جایگزینی اتمیک همه‌ی داده‌ها (برای بازگردانی پشتیبان): یا همه‌ی ورودی‌ها نوشته
+     * می‌شوند یا هیچ‌کدام. خروجی false یعنی نوشتن انجام نشد و داده‌ی قبلی سالم است.
+     */
+    fun replaceAll(entries: Map<String, Any>): Boolean {
+        all().keys.toList().forEach { remove(it) }
+        entries.forEach { (k, v) ->
+            when (v) {
+                is Int -> putInt(k, v)
+                is String -> putString(k, v)
+                else -> return false
+            }
+        }
+        return true
+    }
 }
 
 /** پیشنهاد آواتارها برای پروفایل کودک. */
@@ -527,6 +547,31 @@ val AVATARS = listOf("🦸", "🦸‍♀️", "🦊", "🐯", "🐼", "🦄", "�
  * کلیدهای عمومی مثل «profiles»، «active»، «theme_mode» و «theme_palette».
  */
 class ProgressStore(private val kv: KeyValueStore) {
+
+    init {
+        migrateLegacyUnlocked()
+    }
+
+    /**
+     * انتقال کلید قدیمی سراسری «unlocked_<درس>» (نسخه‌های پیش از 2.1.0) به پروفایل فعال،
+     * تا مرحله‌های بازشده از این پس برای هر کودک جدا باشد و پیشرفت قبلی هم از دست نرود.
+     */
+    private fun migrateLegacyUnlocked() {
+        val ids = profileIds
+        if (ids.isEmpty()) return
+        val target = activeId
+        for (topic in Topic.entries) {
+            val legacyKey = KEY_UNLOCKED_PREFIX + topic.name
+            val legacy = kv.getInt(legacyKey, -1)
+            if (legacy > 0) {
+                val key = "p$target/" + legacyKey
+                if (legacy > kv.getInt(key, 1)) {
+                    kv.putInt(key, legacy.coerceIn(1, MathEngine.LEVELS_PER_TOPIC))
+                }
+                kv.remove(legacyKey)
+            }
+        }
+    }
 
     // ------------------------------------------------------------ پروفایل‌ها
 
@@ -608,15 +653,16 @@ class ProgressStore(private val kv: KeyValueStore) {
         while (unlocked < MathEngine.LEVELS_PER_TOPIC && ProgressRules.isPassed(stars(topic, unlocked))) unlocked++
         // کلید صریح بازشده‌ها (رفع باگ نسخه‌ی 2.0.2): حتی اگر ستاره‌ها بعداً پاک یا کم شوند،
         // مرحله‌ی بازشده دیگر قفل نمی‌شود؛ بیشترین مقدار بین پیوسته و ذخیره‌شده انتخاب می‌شود.
-        val stored = kv.getInt(KEY_UNLOCKED_PREFIX + topic.name, 1)
+        val stored = kv.getInt("${prefix}" + KEY_UNLOCKED_PREFIX + topic.name, 1)
         return maxOf(unlocked, stored).coerceIn(1, MathEngine.LEVELS_PER_TOPIC)
     }
 
     /** ثبت باز شدن مرحله‌های بعدی؛ بلافاصله در حافظه‌ی گوشی ذخیره می‌شود (commit همگام). */
     fun persistUnlocked(topic: Topic, level: Int) {
         val next = (level + 1).coerceAtMost(MathEngine.LEVELS_PER_TOPIC)
-        val current = kv.getInt(KEY_UNLOCKED_PREFIX + topic.name, 1)
-        if (next > current) kv.putInt(KEY_UNLOCKED_PREFIX + topic.name, next)
+        val key = "${prefix}" + KEY_UNLOCKED_PREFIX + topic.name
+        val current = kv.getInt(key, 1)
+        if (next > current) kv.putInt(key, next)
     }
 
     fun unlockedMap(): Map<Topic, Int> = Topic.entries.associateWith { unlockedLevel(it) }

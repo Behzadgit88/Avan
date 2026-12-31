@@ -32,19 +32,36 @@ import kotlin.random.Random
 /** تنظیم «کاهش انیمیشن‌ها»: وقتی روشن باشد درخشش و ذرات متحرک خاموش می‌شوند. */
 val LocalReduceMotion = compositionLocalOf { false }
 
+/**
+ * فاز مشترک درخشش برای کل صفحه: فقط یک انیمیشن بی‌نهایت در ریشه ساخته می‌شود و همه‌ی
+ * کارت‌ها و دکمه‌ها از همان استفاده می‌کنند (به‌جای ده‌ها انیمیشن هم‌زمان روی نقشه‌ی مراحل).
+ */
+val LocalSheenPhase = compositionLocalOf<Float?> { null }
+
+@Composable
+fun ProvideSheenPhase(content: @Composable () -> Unit) {
+    val reduce = LocalReduceMotion.current
+    val phase = if (reduce) {
+        0.35f
+    } else {
+        val t = rememberInfiniteTransition(label = "sheen")
+        val animated by t.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
+            label = "sheenPhase",
+        )
+        animated
+    }
+    CompositionLocalProvider(LocalSheenPhase provides phase, content = content)
+}
+
 /** فاز حرکت درخشش (0 تا 1) برای نوار نور روی کارت‌ها و دکمه‌ها. */
 @Composable
 fun rememberSheenPhase(): Float {
     val reduce = LocalReduceMotion.current
     if (reduce) return 0.35f
-    val t = rememberInfiniteTransition(label = "sheen")
-    val phase by t.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
-        label = "sheenPhase",
-    )
-    return phase
+    return LocalSheenPhase.current ?: 0.35f
 }
 
 /** درخشش براق و لبه‌ی نورانی روی هر شکل: یک نوار نور که آرام از بالا به پایین می‌لغزد. */
@@ -118,66 +135,12 @@ fun vividBrush(base: Color, enabled: Boolean = true): Brush =
         listOf(base.copy(alpha = 0.45f), base.copy(alpha = 0.40f)),
     )
 
-/** پس‌زمینه‌ی روشن و براق برنامه: آسمان آبی، تپه‌های سبز و ذرات شناور ملایم. */
+/** پس‌زمینه‌ی جنگل جادویی برنامه (سازگار با امضای قبلی): زمرد عمیق، نور طلایی و ذرات درخشان. */
 @Composable
 fun GlossyBackdrop(lightTop: Color, lightBottom: Color, grass: Color, starTint: Color, modifier: Modifier = Modifier) {
-    val reduce = LocalReduceMotion.current
-    val t = rememberInfiniteTransition(label = "bg")
-    val drift by t.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "drift",
-    )
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        // آسمان
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to lightTop,
-                0.55f to lightBottom,
-                1f to lightTop,
-            ),
-            size = size,
-        )
-        // خورشید/هاله‌ی نور
-        drawCircle(
-            brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.99f), Color.Transparent), center = Offset(w * 0.82f, h * 0.08f), radius = w * 0.42f),
-            center = Offset(w * 0.82f, h * 0.08f),
-            radius = w * 0.42f,
-        )
-        // تپه‌های سبز پایین
-        val hill = Path().apply {
-            moveTo(0f, h * 0.86f)
-            cubicTo(w * 0.25f, h * 0.80f, w * 0.45f, h * 0.90f, w * 0.66f, h * 0.85f)
-            cubicTo(w * 0.82f, h * 0.81f, w * 0.92f, h * 0.86f, w, h * 0.83f)
-            lineTo(w, h)
-            lineTo(0f, h)
-            close()
-        }
-        drawPath(hill, grass.copy(alpha = 0.55f))
-        val hill2 = Path().apply {
-            moveTo(0f, h * 0.94f)
-            cubicTo(w * 0.3f, h * 0.90f, w * 0.55f, h * 0.98f, w, h * 0.92f)
-            lineTo(w, h)
-            lineTo(0f, h)
-            close()
-        }
-        drawPath(hill2, grass.copy(alpha = 0.75f))
-        // ذرات شناور
-        if (!reduce) {
-            val rnd = Random(7)
-            repeat(18) { i ->
-                val bx = rnd.nextFloat() * w
-                val by = rnd.nextFloat() * h * 0.8f
-                val r = 2f + rnd.nextFloat() * 3.5f
-                val dx = sin((drift * 2f + i) * 3.14f) * 6f
-                val dy = sin((drift + i * 0.7f) * 6.28f) * 10f
-                drawCircle(starTint.copy(alpha = 0.14f + 0.10f * sin((drift + i) * 6.28f).toFloat()), radius = r, center = Offset(bx + dx, by + dy))
-            }
-        }
-    }
+    val c = LocalAvanColors.current
+    val phase = rememberSheenPhase()
+    ForestScene(growth = 0.35f, phase = phase, modifier = modifier, dark = c.isDark)
 }
 
 /** جرقه‌های کارت‌ها: درخشش کوچک وقتی کارت تازه باز شده است. */

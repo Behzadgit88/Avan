@@ -46,6 +46,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -64,11 +70,7 @@ fun WelcomeScreen(onContinue: (String, String) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            Modifier.size(104.dp).clip(CircleShape)
-                .background(Brush.linearGradient(listOf(c.primary, c.purple))),
-            contentAlignment = Alignment.Center,
-        ) { Text("🏆", fontSize = 54.sp) }
+        AvanMascot(MascotMood.CELEBRATE, size = 150.dp)
         Spacer(Modifier.height(10.dp))
         Text(
             "به قهرمان ریاضی خوش اومدی!",
@@ -140,7 +142,13 @@ fun ProfilesScreen(
         profiles.forEach { (id, name, avatar) ->
             val active = id == activeId
             AvanCard(
-                Modifier.fillMaxWidth().clickable { onPick(id) },
+                Modifier.fillMaxWidth()
+                    .semantics {
+                        contentDescription = "پروفایل ${ProgressRules.encouragementName(name)}"
+                        role = Role.Button
+                        this.selected = active
+                    }
+                    .clickable { onPick(id) },
                 color = if (active) c.soft else c.surface,
             ) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -162,7 +170,12 @@ fun ProfilesScreen(
                     if (active) {
                         Icon(Icons.Default.Check, contentDescription = "پروفایل فعال", tint = c.primary)
                     }
-                    IconButton(onClick = { deleting = id }) {
+                    IconButton(
+                        onClick = { deleting = id },
+                        modifier = Modifier.semantics {
+                            contentDescription = "حذف پروفایل ${ProgressRules.encouragementName(name)}"
+                        },
+                    ) {
                         Text("🗑", fontSize = 18.sp)
                     }
                 }
@@ -234,10 +247,17 @@ fun HomeScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable { onProfiles() }
-                        .background(Brush.linearGradient(listOf(c.primary.copy(alpha = 0.25f), c.purple.copy(alpha = 0.25f)))),
+                    Modifier.size(52.dp).clip(CircleShape)
+                        .semantics {
+                            contentDescription = "پروفایل‌ها"
+                            role = Role.Button
+                        }
+                        .clickable { onProfiles() }
+                        .background(Brush.radialGradient(listOf(Forest.parchment, c.surfaceAlt)))
+                        .border(2.dp, Forest.gold.copy(alpha = 0.8f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) { Text(avatar, fontSize = 26.sp) }
+                AvanMascot(MascotMood.HAPPY, size = 56.dp)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text("${ProgressRules.greeting(childName)} 🌟", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
                     Text("قهرمان ریاضی | ریاضی پایه سوم", color = c.muted, fontSize = 13.sp)
@@ -255,12 +275,18 @@ fun HomeScreen(
             }
         }
 
-        item { Text("راه‌های جنگلی 🗺️", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = c.ink) }
+        item { GrowingForestCard(totalStars = totalStars) }
+        item { Text("راه‌های جنگلی 🗺️", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = c.ink) }
         items(3) { i ->
             val t = Topic.entries[i]
             val tc = c.topicColorOf(t)
             AvanCard(
-                Modifier.fillMaxWidth().clickable { onTopic(t) },
+                Modifier.fillMaxWidth()
+                    .semantics {
+                        contentDescription = "${t.trail}. 50 مرحله‌ی بازی در جنگل"
+                        role = Role.Button
+                    }
+                    .clickable { onTopic(t) },
                 color = tc.copy(alpha = if (c.isDark) 0.22f else 0.11f),
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -336,10 +362,25 @@ fun StoriesListScreen(done: Set<Int>, onBack: () -> Unit, onOpen: (Int) -> Unit)
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BackHeader("قصه‌های ریاضی 📚", onBack)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AvanMascot(MascotMood.THINKING, size = 72.dp)
+            Text(
+                "قصه‌ها را برایت می‌خوانم؛ گوش کن و جواب سؤال آخر را پیدا کن.",
+                color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
         Text("هر قصه چند صفحه دارد و آخرش یک سؤال کوچک. قصه‌ای که کامل کنی ${ProgressRules.STORY_REWARD_COINS} سکه جایزه می‌گیری.", color = c.muted, fontSize = 14.sp)
         STORIES.forEach { s ->
             val isDone = s.id in done
-            AvanCard(Modifier.fillMaxWidth().clickable { onOpen(s.id) }) {
+            AvanCard(
+                Modifier.fillMaxWidth()
+                    .semantics {
+                        contentDescription = "قصه‌ی ${s.title}" + if (isDone) ". کامل شده" else ""
+                        role = Role.Button
+                    }
+                    .clickable { onOpen(s.id) },
+            ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(s.emoji, fontSize = 32.sp)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -382,6 +423,7 @@ fun ReportScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BackHeader("گزارش من 📊", onBack)
+        GrowingForestCard(totalStars = totalStars)
 
         AvanCard(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -485,6 +527,9 @@ fun SettingsScreen(
     onSound: (Boolean) -> Unit,
     onTimed: (Boolean) -> Unit,
     onVoice: (Boolean) -> Unit = {},
+    onInstallVoice: () -> Unit = {},
+    onVoiceSettings: () -> Unit = {},
+    onTestVoice: () -> Unit = {},
     onMotion: (Boolean) -> Unit = {},
     onProfiles: () -> Unit,
     onExport: () -> Unit,
@@ -498,6 +543,14 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BackHeader("تنظیمات ⚙️", onBack)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AvanMascot(MascotMood.HAPPY, size = 64.dp)
+            Text(
+                "اینجا جنگل خودت را به سلیقه‌ی خودت درمی‌آوری.",
+                color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
 
         Text("تم و رنگ 🎨", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
         ThemeMode.entries.chunked(3).forEach { row ->
@@ -509,7 +562,12 @@ fun SettingsScreen(
                             .weight(1f)
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (selected) c.primary else c.surface)
-                            .border(2.dp, if (selected) c.primary else c.surfaceAlt, RoundedCornerShape(16.dp))
+                            .border(2.dp, if (selected) Forest.gold else c.surfaceAlt, RoundedCornerShape(16.dp))
+                            .semantics {
+                                contentDescription = "حالت نمایش ${m.label}"
+                                role = Role.RadioButton
+                                this.selected = selected
+                            }
                             .clickable { onMode(m) }
                             .padding(vertical = 12.dp, horizontal = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -536,7 +594,16 @@ fun SettingsScreen(
         ThemePalette.entries.forEach { p ->
             val selected = p == palette
             val swatches = p.previewColors()
-            AvanCard(Modifier.fillMaxWidth().clickable { onPalette(p) }, elevation = if (selected) 3 else 1) {
+            AvanCard(
+                Modifier.fillMaxWidth()
+                    .semantics {
+                        contentDescription = "پالت رنگی ${p.label}"
+                        role = Role.RadioButton
+                        this.selected = selected
+                    }
+                    .clickable { onPalette(p) },
+                elevation = if (selected) 3 else 1,
+            ) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).background(swatches[0]),
@@ -561,6 +628,13 @@ fun SettingsScreen(
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SettingToggle("دستیار صوتی (صدای دخترانه)", "سؤال‌ها، مسئله‌های داستانی و قصه‌ها خودکار خوانده می‌شوند؛ دکمه‌ی 🔊 برای تکرار صدا هم در هر صفحه هست.", voiceOn, onVoice)
                 Text(VoiceText.engineHint(voiceStatus, voiceFemale), color = c.muted, fontSize = 12.sp)
+                if (voiceStatus == VoiceStatus.NEEDS_INSTALL || voiceStatus == VoiceStatus.UNAVAILABLE) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PrimaryButton("نصب صدای فارسی", Modifier.weight(1f), color = c.primary) { onInstallVoice() }
+                        SecondaryButton("تنظیمات صدای گوشی", Modifier.weight(1f)) { onVoiceSettings() }
+                    }
+                }
+                SecondaryButton("🔊 آزمایش صدا", Modifier.fillMaxWidth()) { onTestVoice() }
                 SettingToggle("کاهش انیمیشن‌ها", "درخشش‌ها و ذرات متحرک کمتر می‌شوند تا برنامه آرام‌تر و سبک‌تر باشد.", reduceMotion, onMotion)
                 SettingToggle("صدای تشویق و بازخورد", "اگر گوشی بی‌صدا باشد، فقط لرزش انجام می‌شود.", soundOn, onSound)
                 SettingToggle("حالت زمان‌دار (اختیاری)", "فقط در مرحله‌هایی که قبلاً تمرین کرده‌ای، زمان‌سنج آرام نشان داده می‌شود و سرعت امتیاز دارد. هیچ اجباری نیست.", timedOn, onTimed)
@@ -605,7 +679,14 @@ fun SettingsScreen(
 private fun SettingToggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = LocalAvanColors.current
     Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 6.dp),
+        Modifier.fillMaxWidth()
+            .semantics {
+                contentDescription = title
+                role = Role.Switch
+                stateDescription = if (checked) "روشن" else "خاموش"
+            }
+            .clickable { onChange(!checked) }
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

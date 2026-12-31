@@ -115,7 +115,8 @@ class Vocal200Test {
         assertTrue(ok.contains("جواب درست بود"))
         val no = VoiceText.speakableFeedback(false, 9, "آوا")
         assertTrue(no.contains("دوباره تلاش کن"))
-        assertTrue(no.contains("نه"))
+        // بازخورد صوتی نباید جواب درست را پیش از تلاش دوباره لو بدهد
+        assertFalse(no.contains("نه"))
         assertFalse(no.any { it.isDigit() })
     }
 
@@ -171,7 +172,7 @@ class Vocal200Test {
 
         store.recordExercise(Topic.ADD, 1, 5, 5)
         assertEquals(2, store.unlockedLevel(Topic.ADD))
-        assertEquals(2, kv.getInt("unlocked_ADD", 1))
+        assertEquals(2, kv.getInt("p1/unlocked_ADD", 1))
 
         // شبیه‌سازی پاک شدن ستاره‌ها: قفل نباید برگردد
         kv.putInt("p1/stars_ADD_1", 0)
@@ -194,7 +195,7 @@ class Vocal200Test {
         store.createProfile("آوا")
         for (l in 1..45) store.recordExercise(Topic.MUL, l, 5, 5)
         assertEquals(46, store.unlockedLevel(Topic.MUL))
-        assertEquals(46, kv.getInt("unlocked_MUL", 1))
+        assertEquals(46, kv.getInt("p1/unlocked_MUL", 1))
     }
 
     @Test
@@ -208,5 +209,18 @@ class Vocal200Test {
         assertFalse(store.voiceEnabled)
         assertTrue(store.reduceMotion)
         assertEquals("voice_on", ProgressStore.KEY_VOICE)
+    }
+
+    @Test
+    fun `locale choice prefers fa-IR then fa then installable missing data`() {
+        // ثابت‌های TextToSpeech: آماده 0 و بالاتر، داده نیست -1، پشتیبانی نمی‌شود -2
+        assertEquals(0, VoiceText.localeChoice(1, 0))
+        assertEquals(1, VoiceText.localeChoice(-2, 0))
+        assertEquals(1, VoiceText.localeChoice(-1, 0))
+        assertEquals(-1, VoiceText.localeChoice(-1, -2))
+        assertEquals(-1, VoiceText.localeChoice(-2, -1))
+        assertEquals(-2, VoiceText.localeChoice(-2, -2))
+        assertTrue(VoiceText.engineHint(VoiceStatus.NEEDS_INSTALL, false).contains("نصب"))
+        assertTrue(VoiceText.engineHint(VoiceStatus.UNAVAILABLE, false).contains("تنظیمات صدای گوشی"))
     }
 }

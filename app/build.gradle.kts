@@ -1,4 +1,7 @@
 import java.io.File
+import java.net.URL
+import java.util.Base64
+import java.util.zip.ZipFile
 
 plugins {
     id("com.android.application")
@@ -7,14 +10,27 @@ plugins {
 }
 
 // نسخه را می‌توان هنگام ساخت (مثلاً از روی تگ v2.1.0 در GitHub Actions) با متغیرهای محیطی تعیین کرد.
-val appVersionName: String = System.getenv("AVAN_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "2.0.2"
-val appVersionCode: Int = System.getenv("AVAN_VERSION_CODE")?.toIntOrNull() ?: 20002
+val appVersionName: String = System.getenv("AVAN_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "2.1.1"
+val appVersionCode: Int = System.getenv("AVAN_VERSION_CODE")?.toIntOrNull() ?: 20101
 
 val releaseKeystore: File? = System.getenv("ANDROID_KEYSTORE_PATH")
     ?.takeIf { it.isNotBlank() }
     ?.let { File(it) }
     ?.takeIf { it.exists() }
 val hasReleaseKeystore = releaseKeystore != null
+
+// کلید امضای ثابت برنامه: تا هر نسخه‌ی جدید روی نسخه‌ی قبلی نصب شود و داده‌ها بمانند،
+// همه‌ی ساخت‌ها (debug و release بدون راز انتشار) با همین یک کلید امضا می‌شوند.
+// فایل کلید به‌صورت متنی در tools/signing است چون دسترسی تنظیم رازهای GitHub را نداریم؛
+// این برنامه شخصی و رایگان است و این مصالحه آگاهانه است. اگر روزی راز انتشار تنظیم شود،
+// نسخه‌ی release با آن کلید امضا می‌شود و آن تغییر یک بار حذف نسخه‌ی قبلی می‌خواهد.
+val fixedKeystore: File = File(rootDir, "tools/signing/debug.keystore").also { target ->
+    val encoded = File(rootDir, "tools/signing/debug.keystore.b64")
+    if (encoded.exists()) {
+        target.parentFile.mkdirs()
+        target.writeBytes(Base64.getMimeDecoder().decode(encoded.readText()))
+    }
+}
 
 android {
     namespace = "ir.avan.math"
@@ -30,6 +46,14 @@ android {
     }
 
     signingConfigs {
+        getByName("debug") {
+            if (fixedKeystore.exists()) {
+                storeFile = fixedKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         if (hasReleaseKeystore) {
             create("release") {
                 storeFile = releaseKeystore
@@ -41,6 +65,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             // بهینه‌سازی نسخه‌ی انتشار: حذف کد بی‌استفاده (R8) و فشرده‌سازی منابع
             isMinifyEnabled = true
@@ -82,5 +109,61 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     testImplementation("junit:junit:4.13.2")
+    // پیاده‌سازی واقعی org.json برای تست واحد بازگردانی پشتیبان (در android.jar فقط stub است)
+    testImplementation("org.json:json:20240303")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+// فونت وزیرمتن و تصاویر جنگل/جوجه فایل باینری‌اند و از راه پوش متنی نمی‌آیند؛
+// اگر در checkout نباشند، پیش از ساخت آماده می‌شوند: فونت از انتشار رسمی
+// وزیرمتن و تصاویر از نسخه‌ی متنی base64 در tools/assets-b64.
+val prepareAssets = tasks.register("prepareAssets") {
+    doLast {
+        val fontDir = File(projectDir, "src/main/res/font")
+        val regular = File(fontDir, "vazirmatn_regular.ttf")
+        val bold = File(fontDir, "vazirmatn_bold.ttf")
+        if (!regular.exists() || !bold.exists()) {
+            val zip = File(temporaryDir, "vazirmatn.zip")
+            zip.parentFile.mkdirs()
+            URL(
+                "https://github.com/rastikerdar/vazirmatn/releases/download/" +
+                    "v33.003/vazirmatn-v33.003.zip"
+            ).openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
+            fontDir.mkdirs()
+            ZipFile(zip).use { archive ->
+                val entries = mapOf(
+                    "fonts/ttf/Vazirmatn-Regular.ttf" to regular,
+                    "fonts/ttf/Vazirmatn-Bold.ttf" to bold,
+                )
+                for ((name, target) in entries) {
+                    val entry = archive.getEntry(name)
+                        ?: error("font entry not found: $name")
+                    archive.getInputStream(entry).use { input ->
+                        target.outputStream().use { input.copyTo(it) }
+                    }
+                }
+            }
+        }
+        val drawableDir = File(projectDir, "src/main/res/drawable-nodpi")
+        val encodedDir = File(rootDir, "tools/assets-b64")
+        drawableDir.mkdirs()
+        for (name in listOf(
+            "forest_bg.webp", "chick_happy.webp", "chick_celebrate.webp",
+            "chick_thinking.webp", "chick_comfort.webp",
+        )) {
+            val target = File(drawableDir, name)
+            if (!target.exists()) {
+                val encoded = File(encodedDir, "$name.b64")
+                check(encoded.exists()) { "encoded asset not found: $name" }
+                target.writeBytes(
+                    Base64.getMimeDecoder().decode(encoded.readText())
+                )
+            }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(prepareAssets) }
+tasks.matching {
+    it.name.startsWith("merge") && it.name.endsWith("Resources") ||
+        it.name.startsWith("process") && it.name.endsWith("Resources")
+}.configureEach { dependsOn(prepareAssets) }

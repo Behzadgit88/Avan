@@ -44,9 +44,11 @@ val LocalTilt = staticCompositionLocalOf { TiltState() }
 @Composable
 fun Tilt3D(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val tilt = remember { TiltState() }
+    val reduce = LocalReduceMotion.current
     CompositionLocalProvider(LocalTilt provides tilt) {
         Box(
-            modifier.pointerInput(Unit) {
+            modifier.pointerInput(reduce) {
+                if (reduce) return@pointerInput
                 awaitPointerEventScope {
                     while (true) {
                         // در مرحله‌ی Initial نگاه می‌کنیم و هیچ رویدادی را مصرف نمی‌کنیم؛ پس دکمه‌ها و اسکرول عادی کار می‌کنند.
@@ -79,6 +81,7 @@ private const val TILT_RY = 2.2f
  */
 fun Modifier.depthLayer(elevation: Dp, shape: androidx.compose.ui.graphics.Shape, parallax: Float = 1f): Modifier = composed {
     val tilt = LocalTilt.current
+    val reduce = LocalReduceMotion.current
     val den = LocalDensity.current
     val elevPx = with(den) { elevation.toPx() }
     val cam = with(den) { 14f * density }
@@ -88,14 +91,17 @@ fun Modifier.depthLayer(elevation: Dp, shape: androidx.compose.ui.graphics.Shape
         shadowElevation = elevPx
         cameraDistance = cam
         val o = tilt.offset.value
-        rotationX = -o.y * TILT_RX * parallax
-        rotationY = o.x * TILT_RY * parallax
+        if (!reduce) {
+            rotationX = -o.y * TILT_RX * parallax
+            rotationY = o.x * TILT_RY * parallax
+        }
     }
 }
 
 /** افکت فشردن دکمه: کمی کوچک‌تر و کم‌سایه‌تر می‌شود (حس «فرو رفتن» کلید). */
 @Composable
 fun rememberPressScale(interaction: MutableInteractionSource): Float {
+    if (LocalReduceMotion.current) return 1f
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.955f else 1f,
@@ -119,6 +125,7 @@ fun Modifier.press3D(
 ): Modifier {
     val scale = rememberPressScale(interaction)
     val tilt = LocalTilt.current
+    val reduce = LocalReduceMotion.current
     val den = LocalDensity.current
     val elev = animateFloatAsState(
         targetValue = if (scale < 0.99f) pressedElevation.value else elevation.value,
@@ -133,8 +140,10 @@ fun Modifier.press3D(
         shadowElevation = elevPx
         cameraDistance = cam
         val o = tilt.offset.value
-        rotationX = -o.y * TILT_RX * parallax
-        rotationY = o.x * TILT_RY * parallax
+        if (!reduce) {
+            rotationX = -o.y * TILT_RX * parallax
+            rotationY = o.x * TILT_RY * parallax
+        }
         scaleX = scale
         scaleY = scale
     }
