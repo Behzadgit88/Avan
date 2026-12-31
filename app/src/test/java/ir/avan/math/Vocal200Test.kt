@@ -210,4 +210,17 @@ class Vocal200Test {
         assertTrue(store.reduceMotion)
         assertEquals("voice_on", ProgressStore.KEY_VOICE)
     }
+
+    @Test
+    fun `locale choice prefers fa-IR then fa then installable missing data`() {
+        // ثابت‌های TextToSpeech: آماده 0 و بالاتر، داده نیست -1، پشتیبانی نمی‌شود -2
+        assertEquals(0, VoiceText.localeChoice(1, 0))
+        assertEquals(1, VoiceText.localeChoice(-2, 0))
+        assertEquals(1, VoiceText.localeChoice(-1, 0))
+        assertEquals(-1, VoiceText.localeChoice(-1, -2))
+        assertEquals(-1, VoiceText.localeChoice(-2, -1))
+        assertEquals(-2, VoiceText.localeChoice(-2, -2))
+        assertTrue(VoiceText.engineHint(VoiceStatus.NEEDS_INSTALL, false).contains("نصب"))
+        assertTrue(VoiceText.engineHint(VoiceStatus.UNAVAILABLE, false).contains("تنظیمات صدای گوشی"))
+    }
 }

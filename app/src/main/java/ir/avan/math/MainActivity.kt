@@ -251,6 +251,8 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
                         screen = Nav.initialScreen(store.hasProfiles)
                     }
                     dataVersion++
+                    // اگر صدای فارسی تازه نصب شده، موتور صوتی دوباره تلاش کند.
+                    voice.retry()
                 }
                 else -> {}
             }
@@ -564,6 +566,20 @@ fun GhahremanRiaziApp(prefs: android.content.SharedPreferences) {
                             store.saveVoiceEnabled(it)
                             if (!it) voice.stop()
                             settingsVersion++
+                        },
+                        onInstallVoice = {
+                            if (!voice.installVoiceData() && !voice.openVoiceSettings()) {
+                                Toast.makeText(context, "صفحه‌ی نصب صدا باز نشد؛ از تنظیمات گوشی، بخش زبان و ورودی، صدای فارسی را نصب کن.", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        onVoiceSettings = {
+                            if (!voice.openVoiceSettings()) {
+                                Toast.makeText(context, "تنظیمات صدای گوشی باز نشد.", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onTestVoice = {
+                            voice.retry()
+                            voice.speak("سلام! صدای قهرمان ریاضی آماده است.", interrupt = true)
                         },
                         onMotion = { store.saveReduceMotion(it); settingsVersion++ },
                         onProfiles = { screen = "profiles" },

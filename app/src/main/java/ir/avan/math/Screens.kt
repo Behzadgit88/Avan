@@ -527,6 +527,9 @@ fun SettingsScreen(
     onSound: (Boolean) -> Unit,
     onTimed: (Boolean) -> Unit,
     onVoice: (Boolean) -> Unit = {},
+    onInstallVoice: () -> Unit = {},
+    onVoiceSettings: () -> Unit = {},
+    onTestVoice: () -> Unit = {},
     onMotion: (Boolean) -> Unit = {},
     onProfiles: () -> Unit,
     onExport: () -> Unit,
@@ -625,6 +628,13 @@ fun SettingsScreen(
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SettingToggle("دستیار صوتی (صدای دخترانه)", "سؤال‌ها، مسئله‌های داستانی و قصه‌ها خودکار خوانده می‌شوند؛ دکمه‌ی 🔊 برای تکرار صدا هم در هر صفحه هست.", voiceOn, onVoice)
                 Text(VoiceText.engineHint(voiceStatus, voiceFemale), color = c.muted, fontSize = 12.sp)
+                if (voiceStatus == VoiceStatus.NEEDS_INSTALL || voiceStatus == VoiceStatus.UNAVAILABLE) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PrimaryButton("نصب صدای فارسی", Modifier.weight(1f), color = c.primary) { onInstallVoice() }
+                        SecondaryButton("تنظیمات صدای گوشی", Modifier.weight(1f)) { onVoiceSettings() }
+                    }
+                }
+                SecondaryButton("🔊 آزمایش صدا", Modifier.fillMaxWidth()) { onTestVoice() }
                 SettingToggle("کاهش انیمیشن‌ها", "درخشش‌ها و ذرات متحرک کمتر می‌شوند تا برنامه آرام‌تر و سبک‌تر باشد.", reduceMotion, onMotion)
                 SettingToggle("صدای تشویق و بازخورد", "اگر گوشی بی‌صدا باشد، فقط لرزش انجام می‌شود.", soundOn, onSound)
                 SettingToggle("حالت زمان‌دار (اختیاری)", "فقط در مرحله‌هایی که قبلاً تمرین کرده‌ای، زمان‌سنج آرام نشان داده می‌شود و سرعت امتیاز دارد. هیچ اجباری نیست.", timedOn, onTimed)

@@ -10,8 +10,8 @@ plugins {
 }
 
 // نسخه را می‌توان هنگام ساخت (مثلاً از روی تگ v2.1.0 در GitHub Actions) با متغیرهای محیطی تعیین کرد.
-val appVersionName: String = System.getenv("AVAN_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "2.1.0"
-val appVersionCode: Int = System.getenv("AVAN_VERSION_CODE")?.toIntOrNull() ?: 20100
+val appVersionName: String = System.getenv("AVAN_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "2.1.1"
+val appVersionCode: Int = System.getenv("AVAN_VERSION_CODE")?.toIntOrNull() ?: 20101
 
 val releaseKeystore: File? = System.getenv("ANDROID_KEYSTORE_PATH")
     ?.takeIf { it.isNotBlank() }

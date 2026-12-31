@@ -1,6 +1,8 @@
 package ir.avan.math
 
 import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -10,7 +12,7 @@ import androidx.compose.runtime.setValue
 import java.util.Locale
 
 /** وضعیت موتور صوتی گوشی برای نمایش راهنما در تنظیمات. */
-enum class VoiceStatus { LOADING, READY, UNAVAILABLE }
+enum class VoiceStatus { LOADING, READY, NEEDS_INSTALL, UNAVAILABLE }
 
 /**
  * متن‌های خواندنی دستیار صوتی: همه‌چیز به واژه‌ی فارسی روان و بدون رقم انگلیسی.
@@ -81,13 +83,26 @@ object VoiceText {
         if (correct) "آفرین ${ProgressRules.encouragementName(childName)}! جواب درست بود."
         else "اشکالی نداره ${ProgressRules.encouragementName(childName)}. با راهنما دوباره تلاش کن، حتماً پیداش می‌کنی."
 
+    /**
+     * انتخاب زبان از روی نتیجه‌ی isLanguageAvailable موتور:
+     * 0 = fa-IR، ‏1 = fa، ‏-1 = داده‌ی صدا نصب نیست (قابل نصب)، ‏-2 = پشتیبانی نمی‌شود.
+     * مقادیر ورودی همان ثابت‌های TextToSpeech هستند (LANG_AVAILABLE=0 و بالاتر یعنی آماده).
+     */
+    fun localeChoice(faIr: Int, fa: Int): Int = when {
+        faIr >= 0 -> 0
+        fa >= 0 -> 1
+        faIr == -1 || fa == -1 -> -1
+        else -> -2
+    }
+
     /** متن راهنمای تنظیمات بر اساس وضعیت موتور گوشی. */
     fun engineHint(status: VoiceStatus, femaleVoice: Boolean): String = when (status) {
         VoiceStatus.LOADING -> "موتور صوتی گوشی در حال آماده شدن است..."
         VoiceStatus.READY ->
             if (femaleVoice) "موتور صوتی گوشی آماده است و صدای دخترانه‌ی فارسی خوانده می‌شود."
-            else "موتور صوتی گوشی فارسی را می‌خواند، ولی صدای دخترانه‌ی فارسی ندارد؛ صدای پیش‌فرض موتور استفاده می‌شود. برای صدای دخترانه می‌توانی موتور فارسی گوگل (Google Speech Services) یا موتور فارسی دارای صدای زن را نصب کنی."
-        VoiceStatus.UNAVAILABLE -> "موتور صوتی گوشی فارسی را پشتیبانی نمی‌کند. برنامه کرش نمی‌کند و فقط بی‌صدا می‌ماند. برای فعال شدن صدا، موتور TTS فارسی (مثل Google Speech Services با زبان فارسی یا موتور فارسی دیگر) را در تنظیمات گوشی، بخش زبان و ورودی > خروجی متن‌به‌گفتار نصب و انتخاب کن."
+            else "موتور صوتی گوشی فارسی را می‌خواند، ولی صدای دخترانه‌ی فارسی ندارد؛ صدای پیش‌فرض موتور استفاده می‌شود."
+        VoiceStatus.NEEDS_INSTALL -> "صدای فارسی روی گوشی نصب نیست، برای همین برنامه بی‌صداست. دکمه‌ی «نصب صدای فارسی» را بزن و زبان فارسی (Persian) را دانلود کن؛ بعد به برنامه برگرد تا صدا خودش فعال شود."
+        VoiceStatus.UNAVAILABLE -> "موتور صوتی گوشی فارسی را پشتیبانی نمی‌کند و برنامه بی‌صدا می‌ماند. دکمه‌ی «تنظیمات صدای گوشی» را بزن و موتور Google Speech Services را انتخاب کن، یا آن را از فروشگاه برنامه‌ها نصب کن و زبان فارسی را دانلود کن."
     }
 }
 
@@ -104,32 +119,115 @@ class VoiceSpeaker(context: Context) {
         private set
     private var counter = 0
     private var pending: String? = null
+    private var triedGoogleEngine = false
+    private var currentEngine: String? = null
 
     init {
-        engine = TextToSpeech(app) { code ->
-            if (code == TextToSpeech.SUCCESS) configure() else status = VoiceStatus.UNAVAILABLE
+        initEngine(null)
+    }
+
+    private fun initEngine(enginePackage: String?) {
+        status = VoiceStatus.LOADING
+        currentEngine = enginePackage
+        engine = if (enginePackage == null) {
+            TextToSpeech(app) { code -> onInit(code) }
+        } else {
+            TextToSpeech(app, { code -> onInit(code) }, enginePackage)
         }
+    }
+
+    private fun onInit(code: Int) {
+        if (code == TextToSpeech.SUCCESS) configure() else fallbackOrUnavailable(missingData = false)
     }
 
     private fun configure() {
         val t = engine ?: return
-        val locale = Locale("fa", "IR")
-        val avail = runCatching { t.isLanguageAvailable(locale) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
-        if (avail < TextToSpeech.LANG_AVAILABLE) {
-            status = VoiceStatus.UNAVAILABLE
+        val faIr = runCatching { t.isLanguageAvailable(Locale("fa", "IR")) }
+            .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+        val fa = runCatching { t.isLanguageAvailable(Locale("fa")) }
+            .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+        val choice = VoiceText.localeChoice(faIr, fa)
+        if (choice < 0) {
+            fallbackOrUnavailable(missingData = choice == -1)
             return
         }
-        runCatching { t.language = locale }
+        val locale = if (choice == 0) Locale("fa", "IR") else Locale("fa")
+        val setResult = runCatching { t.language = locale }
+            .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+        if (setResult < TextToSpeech.LANG_AVAILABLE) {
+            fallbackOrUnavailable(missingData = setResult == TextToSpeech.LANG_MISSING_DATA)
+            return
+        }
         pickVoice(t)?.let { v -> runCatching { t.voice = v } }
+        runCatching {
+            t.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+        }
+        runCatching { t.setSpeechRate(0.95f) }
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {}
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {}
-            override fun onError(utteranceId: String?, errorCode: Int) {}
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                // -7 یعنی داده‌ی صدا هنوز نصب نشده است.
+                if (errorCode == -7) status = VoiceStatus.NEEDS_INSTALL
+            }
         })
         status = VoiceStatus.READY
         pending?.let { txt -> pending = null; speakNow(txt) }
+    }
+
+    /**
+     * موتور پیش‌فرض گوشی (مثلاً هواوی) ممکن است فارسی نداشته باشد، ولی موتور گوگل
+     * روی همان گوشی نصب باشد؛ یک بار با موتور گوگل تلاش می‌کنیم، بعد وضعیت واقعی
+     * را به کاربر نشان می‌دهیم تا با دکمه‌ی نصب درستش کند (دیگر بی‌صدای خاموش نیست).
+     */
+    private fun fallbackOrUnavailable(missingData: Boolean) {
+        val t = engine
+        val googleInstalled = runCatching {
+            t?.engines?.any { it.name == GOOGLE_TTS_PACKAGE } == true
+        }.getOrDefault(false)
+        if (!triedGoogleEngine && currentEngine != GOOGLE_TTS_PACKAGE && googleInstalled) {
+            triedGoogleEngine = true
+            runCatching { t?.shutdown() }
+            initEngine(GOOGLE_TTS_PACKAGE)
+            return
+        }
+        status = if (missingData) VoiceStatus.NEEDS_INSTALL else VoiceStatus.UNAVAILABLE
+    }
+
+    /** بعد از نصب صدا یا برگشت از تنظیمات گوشی دوباره تلاش کن. */
+    fun retry() {
+        if (status == VoiceStatus.READY || status == VoiceStatus.LOADING) return
+        triedGoogleEngine = false
+        femaleVoice = false
+        runCatching { engine?.shutdown() }
+        initEngine(null)
+    }
+
+    /** باز کردن صفحه‌ی نصب داده‌ی صدای موتور پیش‌فرض گوشی. */
+    fun installVoiceData(): Boolean = runCatching {
+        val intent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        app.startActivity(intent)
+        true
+    }.getOrDefault(false)
+
+    /** باز کردن تنظیمات خروجی متن‌به‌گفتار گوشی برای انتخاب موتور. */
+    fun openVoiceSettings(): Boolean {
+        for (action in listOf("android.settings.TTS_SETTINGS", "com.android.settings.TTS_SETTINGS")) {
+            val ok = runCatching {
+                app.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            }.getOrDefault(false)
+            if (ok) return true
+        }
+        return false
     }
 
     /** انتخاب صدای زنانه‌ی فارسی اگر موتور گوشی داشته باشد. */
@@ -152,15 +250,20 @@ class VoiceSpeaker(context: Context) {
         if (text.isBlank()) return
         when (status) {
             VoiceStatus.READY -> speakNow(text, interrupt)
-            VoiceStatus.LOADING -> pending = text
-            VoiceStatus.UNAVAILABLE -> {}
+            VoiceStatus.LOADING, VoiceStatus.NEEDS_INSTALL, VoiceStatus.UNAVAILABLE -> pending = text
         }
     }
 
     private fun speakNow(text: String, interrupt: Boolean = true) {
         val t = engine ?: return
         val mode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        runCatching { t.speak(text, mode, null, "avan-voice-${counter++}") }
+        val result = runCatching { t.speak(text, mode, null, "avan-voice-${counter++}") }
+            .getOrDefault(TextToSpeech.ERROR)
+        if (result == TextToSpeech.ERROR) {
+            // موتور آماده گزارش شده ولی خواندن شکست خورد؛ وضعیت را صادقانه نشان بده.
+            pending = text
+            status = VoiceStatus.NEEDS_INSTALL
+        }
     }
 
     fun stop() {
@@ -173,5 +276,9 @@ class VoiceSpeaker(context: Context) {
         pending = null
         runCatching { engine?.stop(); engine?.shutdown() }
         engine = null
+    }
+
+    private companion object {
+        const val GOOGLE_TTS_PACKAGE = "com.google.android.tts"
     }
 }
