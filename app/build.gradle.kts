@@ -1,5 +1,7 @@
 import java.io.File
 import java.net.URL
+import java.util.Base64
+import java.util.zip.ZipFile
 
 plugins {
     id("com.android.application")
@@ -99,12 +101,12 @@ val prepareAssets = tasks.register("prepareAssets") {
         if (!regular.exists() || !bold.exists()) {
             val zip = File(temporaryDir, "vazirmatn.zip")
             zip.parentFile.mkdirs()
-            java.net.URL(
+            URL(
                 "https://github.com/rastikerdar/vazirmatn/releases/download/" +
                     "v33.003/vazirmatn-v33.003.zip"
             ).openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
             fontDir.mkdirs()
-            java.util.zip.ZipFile(zip).use { archive ->
+            ZipFile(zip).use { archive ->
                 val entries = mapOf(
                     "fonts/ttf/Vazirmatn-Regular.ttf" to regular,
                     "fonts/ttf/Vazirmatn-Bold.ttf" to bold,
@@ -130,7 +132,7 @@ val prepareAssets = tasks.register("prepareAssets") {
                 val encoded = File(encodedDir, "$name.b64")
                 check(encoded.exists()) { "encoded asset not found: $name" }
                 target.writeBytes(
-                    java.util.Base64.getMimeDecoder().decode(encoded.readText())
+                    Base64.getMimeDecoder().decode(encoded.readText())
                 )
             }
         }
