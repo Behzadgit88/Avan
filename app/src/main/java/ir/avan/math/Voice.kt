@@ -152,7 +152,7 @@ class VoiceSpeaker(context: Context) {
             return
         }
         val locale = if (choice == 0) Locale("fa", "IR") else Locale("fa")
-        val setResult = runCatching { t.language = locale }
+        val setResult = runCatching { t.setLanguage(locale) }
             .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
         if (setResult < TextToSpeech.LANG_AVAILABLE) {
             fallbackOrUnavailable(missingData = setResult == TextToSpeech.LANG_MISSING_DATA)
