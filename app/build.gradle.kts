@@ -1,7 +1,12 @@
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.zip.ZipFile
+import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.TestDescriptor
+import org.gradle.api.tasks.testing.TestListener
+import org.gradle.api.tasks.testing.TestResult
 
 plugins {
     id("com.android.application")
@@ -104,10 +109,29 @@ val fetchVazirmatnFonts by tasks.registering {
                 .joinToString("") { "%02x".format(it) }
         val zip = File(temporaryDir, "vazirmatn-v33.003.zip")
         zip.parentFile.mkdirs()
-        URL(
-            "https://github.com/rastikerdar/vazirmatn/releases/download/" +
-                "v33.003/vazirmatn-v33.003.zip"
-        ).openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
+        // دانلود با چند تلاش دوباره، تا قطعی لحظه‌ای شبکه در CI ساخت را متوقف نکند.
+        var lastError: Exception? = null
+        var downloaded = false
+        for (attempt in 1..3) {
+            try {
+                val connection = URL(
+                    "https://github.com/rastikerdar/vazirmatn/releases/download/" +
+                        "v33.003/vazirmatn-v33.003.zip"
+                ).openConnection() as HttpURLConnection
+                connection.connectTimeout = 30_000
+                connection.readTimeout = 120_000
+                connection.setRequestProperty("User-Agent", "Avan-Gradle-Build")
+                connection.inputStream.use { input ->
+                    zip.outputStream().use { input.copyTo(it) }
+                }
+                downloaded = true
+                break
+            } catch (e: Exception) {
+                lastError = e
+                if (attempt < 3) Thread.sleep(5_000L * attempt)
+            }
+        }
+        check(downloaded) { "دانلود بسته‌ی وزیرمتن ناموفق بود: $lastError" }
         check(
             sha256(zip) ==
                 "0a9afd41967e6f57096a56a181a23f81a2b999b62f1f2a4e4b26736580854fdb"
@@ -168,3 +192,39 @@ val decodeImageAssets by tasks.registering {
     }
 }
 tasks.named("preBuild") { dependsOn(decodeImageAssets) }
+
+// فونت و تصویرها باید پیش از پردازش منابع آماده باشند؛ ترتیب را صریح می‌کنیم
+// تا به اجرای موازی تسک‌ها در CI وابسته نباشد.
+tasks.matching {
+    (it.name.startsWith("merge") && it.name.endsWith("Resources")) ||
+        (it.name.startsWith("process") && it.name.endsWith("Resources")) ||
+        (it.name.startsWith("map") && it.name.endsWith("SourceSetPaths"))
+}.configureEach { it.dependsOn(fetchVazirmatnFonts, decodeImageAssets) }
+
+// تشخیص موقت CI: نتیجه‌ی ساخت و تست‌ها به صورت annotation در GitHub Actions دیده شود.
+gradle.buildFinished {
+    val failure = it.failure
+    if (failure != null) {
+        val chain = generateSequence(failure as Throwable?) { t -> t.cause }
+            .joinToString(" <- ") { t -> "${t.javaClass.simpleName}: ${t.message}" }
+        println("::error::BUILD_FAILURE " + chain.replace("\n", " | ").take(1500))
+    } else {
+        println("::notice::BUILD_OK")
+    }
+}
+tasks.withType(Test::class.java).configureEach {
+    it.addTestListener(object : TestListener {
+        override fun beforeSuite(suite: TestDescriptor) {}
+        override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+            if (suite.parent == null) {
+                println("::error::TEST_RESULT type=${result.resultType} count=${result.testCount} failed=${result.failedTestCount} skipped=${result.skippedTestCount}")
+            }
+        }
+        override fun beforeTest(testDescriptor: TestDescriptor) {}
+        override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {
+            if (result.resultType == TestResult.ResultType.FAILURE) {
+                println("::error::TEST_FAILED ${testDescriptor.className}.${testDescriptor.name} ${result.exception}")
+            }
+        }
+    })
+}
