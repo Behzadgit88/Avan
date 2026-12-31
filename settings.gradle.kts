@@ -29,4 +29,7 @@ gradle.buildFinished {
         println("::notice::SETTINGS_BUILD_OK")
     }
 }
-println("::notice::SETTINGS_EVALUATED")
+println("::error::SETTINGS_EVALUATED_MARKER")
+gradle.projectsLoaded { println("::error::PROJECTS_LOADED_MARKER") }
+gradle.beforeProject { println("::error::BEFORE_PROJECT_MARKER ${it.path}") }
+gradle.afterProject { println("::error::AFTER_PROJECT_MARKER ${it.path}") }
