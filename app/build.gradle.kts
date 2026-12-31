@@ -3,10 +3,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.zip.ZipFile
-import org.gradle.api.tasks.testing.Test
-import org.gradle.api.tasks.testing.TestDescriptor
-import org.gradle.api.tasks.testing.TestListener
-import org.gradle.api.tasks.testing.TestResult
 
 plugins {
     id("com.android.application")
@@ -200,31 +196,3 @@ tasks.matching {
         (it.name.startsWith("process") && it.name.endsWith("Resources")) ||
         (it.name.startsWith("map") && it.name.endsWith("SourceSetPaths"))
 }.configureEach { it.dependsOn(fetchVazirmatnFonts, decodeImageAssets) }
-
-// تشخیص موقت CI: نتیجه‌ی ساخت و تست‌ها به صورت annotation در GitHub Actions دیده شود.
-gradle.buildFinished {
-    val failure = it.failure
-    if (failure != null) {
-        val chain = generateSequence(failure as Throwable?) { t -> t.cause }
-            .joinToString(" <- ") { t -> "${t.javaClass.simpleName}: ${t.message}" }
-        println("::error::BUILD_FAILURE " + chain.replace("\n", " | ").take(1500))
-    } else {
-        println("::notice::BUILD_OK")
-    }
-}
-tasks.withType(Test::class.java).configureEach {
-    it.addTestListener(object : TestListener {
-        override fun beforeSuite(suite: TestDescriptor) {}
-        override fun afterSuite(suite: TestDescriptor, result: TestResult) {
-            if (suite.parent == null) {
-                println("::error::TEST_RESULT type=${result.resultType} count=${result.testCount} failed=${result.failedTestCount} skipped=${result.skippedTestCount}")
-            }
-        }
-        override fun beforeTest(testDescriptor: TestDescriptor) {}
-        override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {
-            if (result.resultType == TestResult.ResultType.FAILURE) {
-                println("::error::TEST_FAILED ${testDescriptor.className}.${testDescriptor.name} ${result.exception}")
-            }
-        }
-    })
-}
