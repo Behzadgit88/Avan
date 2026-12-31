@@ -25,3 +25,5 @@ gradle.buildFinished {
         println("::error::PROBE_BUILD_FAILURE $chain")
     } else println("::error::PROBE_BUILD_OK")
 }
+
+println("::error::PROBE_MARKER_V2")
