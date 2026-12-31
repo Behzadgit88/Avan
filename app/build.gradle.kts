@@ -19,6 +19,19 @@ val releaseKeystore: File? = System.getenv("ANDROID_KEYSTORE_PATH")
     ?.takeIf { it.exists() }
 val hasReleaseKeystore = releaseKeystore != null
 
+// کلید امضای ثابت برنامه: تا هر نسخه‌ی جدید روی نسخه‌ی قبلی نصب شود و داده‌ها بمانند،
+// همه‌ی ساخت‌ها (debug و release بدون راز انتشار) با همین یک کلید امضا می‌شوند.
+// فایل کلید به‌صورت متنی در tools/signing است چون دسترسی تنظیم رازهای GitHub را نداریم؛
+// این برنامه شخصی و رایگان است و این مصالحه آگاهانه است. اگر روزی راز انتشار تنظیم شود،
+// نسخه‌ی release با آن کلید امضا می‌شود و آن تغییر یک بار حذف نسخه‌ی قبلی می‌خواهد.
+val fixedKeystore: File = File(rootDir, "tools/signing/debug.keystore").also { target ->
+    val encoded = File(rootDir, "tools/signing/debug.keystore.b64")
+    if (encoded.exists()) {
+        target.parentFile.mkdirs()
+        target.writeBytes(Base64.getMimeDecoder().decode(encoded.readText()))
+    }
+}
+
 android {
     namespace = "ir.avan.math"
     compileSdk = 35
@@ -33,6 +46,14 @@ android {
     }
 
     signingConfigs {
+        getByName("debug") {
+            if (fixedKeystore.exists()) {
+                storeFile = fixedKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         if (hasReleaseKeystore) {
             create("release") {
                 storeFile = releaseKeystore
@@ -44,6 +65,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             // بهینه‌سازی نسخه‌ی انتشار: حذف کد بی‌استفاده (R8) و فشرده‌سازی منابع
             isMinifyEnabled = true

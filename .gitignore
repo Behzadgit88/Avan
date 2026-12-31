@@ -6,3 +6,5 @@ local.properties
 /app/build
 
 .kotlin/
+# کلید امضای ثابت از نسخه‌ی متنی ساخته می‌شود
+tools/signing/debug.keystore
