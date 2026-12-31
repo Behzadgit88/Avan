@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Avan"
 include(":app")
+
+println("::error::PROBE_SETTINGS_MARKER")
